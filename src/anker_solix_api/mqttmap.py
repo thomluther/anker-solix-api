@@ -6476,11 +6476,11 @@ SOLIXMQTTMAP: Final[dict] = {
             "a3": {
                 BYTES: {
                     "00": {
-                        NAME: "output_power_total",  # Output power total (AC + DC)?
+                        NAME: "ac_input_power",  # AC input power
                         TYPE: DeviceHexDataTypes.sile.value,
                     },
                     "02": {
-                        NAME: "ac_input_power",  # Input power
+                        NAME: "output_power_total",  # Output power total (AC + DC)
                         TYPE: DeviceHexDataTypes.sile.value,
                     },
                 }
