@@ -180,7 +180,10 @@ class SolixMqttDevice:
                                             ]
                                         }
                                         # check if valid parameter for command
-                                        if (name := item.get(NAME) or (key if jsoncmd else "")) and descriptors:
+                                        if (
+                                            name := item.get(NAME)
+                                            or (key if jsoncmd else "")
+                                        ) and descriptors:
                                             # check if validator can be initialized, will throw ValueError or TypeError
                                             if (
                                                 VALUE_STATE not in descriptors
@@ -1144,13 +1147,15 @@ class SolixMqttDevice:
         self,
         timeout: int = SolixDefaults.TRIGGER_TIMEOUT_DEF,
         state: bool | None = None,
+        interval: int = SolixDefaults.TRIGGER_INTERVAL_DEF,
         toFile: bool = False,
     ) -> dict | None:
         """Trigger device realtime data publish.
 
         Args:
             timeout: Seconds for realtime publish to stop
-            state: Set the state of the trigger, default will be on
+            state: Set the state of the trigger if supported by device
+            interval: Set the trigger interval if supported by device
             toFile: If True, save mock response (for testing compatibility)
 
         Returns:
@@ -1162,13 +1167,33 @@ class SolixMqttDevice:
         """
         # Validate parameters and publish command
         parms = self.get_cmd_parms(cmd=SolixMqttCommands.realtime_trigger, all=True)
+        interval = int(interval) if str(interval).replace(".", "").isdigit() else 0
+        # calculate an optional trigger count if supported by command
+        count = (
+            (int(timeout) / int(interval))
+            if str(timeout).replace(".", "").isdigit() and interval
+            else 0
+        )
         return await self.run_command(
             cmd=SolixMqttCommands.realtime_trigger,
             value=timeout if "trigger_timeout_sec" in parms else None,
             parm="trigger_timeout_sec" if "trigger_timeout_sec" in parms else None,
             parm_map={}
-            if state is None or "set_realtime_trigger" not in parms
-            else {"set_realtime_trigger": "on" if state else "off"},
+            | (
+                {"set_realtime_trigger": "on" if state else "off"}
+                if state is not None and "set_realtime_trigger" in parms
+                else {}
+            )
+            | (  # round up count
+                {"set_trigger_count": int(count) + bool(count % 1)}
+                if count and "set_trigger_count" in parms
+                else {}
+            )
+            | (
+                {"set_trigger_interval": int(interval)}
+                if interval and "set_trigger_interval" in parms
+                else {}
+            ),
             toFile=toFile,
         )
 

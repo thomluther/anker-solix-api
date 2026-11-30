@@ -1158,8 +1158,32 @@ def generate_mqtt_command(
         # get a copy of the json command for modification
         if jsonfields := copy.deepcopy(fields.get(JSON, {})):
             hexdata = DeviceJsonData(model=model, data=jsonfields, fieldname="trans")
+            cmd_parms = fields.get(COMMAND_PARAMETERS, {})
+            # convert classical realtime trigger parameter if required for device type
+            if (
+                command == SolixMqttCommands.realtime_trigger
+                and "set_trigger_count" not in parameters
+                and (
+                    timeout := parameters.get("timeout")
+                    or parameters.get("trigger_timeout_sec")
+                )
+            ):
+                # calculate an optional trigger count if supported by command to match timeout
+                interval = (
+                    parameters.get("set_trigger_interval")
+                    or SolixDefaults.TRIGGER_INTERVAL_DEF
+                )
+                if count := (
+                    (int(timeout) / int(interval))
+                    if str(timeout).replace(".", "").isdigit()
+                    and str(interval).replace(".", "").isdigit()
+                    and int(interval) > 0
+                    else 0
+                ):
+                    # add count so it can be used if required, round up to cover full timeout range
+                    parameters["set_trigger_count"] = int(count) + bool(count % 1)
             # cycle through all field descriptions and update field by parameter, state or defaults
-            for parm, desc in fields.get(COMMAND_PARAMETERS, {}).items():
+            for parm, desc in cmd_parms.items():
                 hexdata.update(
                     path=parm, value=parameters.get(desc.get(NAME) or parm), desc=desc
                 )
