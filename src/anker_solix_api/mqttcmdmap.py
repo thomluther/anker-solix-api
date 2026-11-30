@@ -2821,6 +2821,9 @@ CMD_HB_POWER_LIMITS = CMD_COMMON | {
 JSONCMD_REALTIME_TRIGGER = {
     COMMAND_NAME: SolixMqttCommands.realtime_trigger,
     JSON: {
+        "sn": "0000000000000000",
+        "subSn": "0000000000000000",
+        "messageId": "00000000000000000000000000000000",
         "subDeviceType": "ems",
         "cmdId": 4,
         "config": {"count": 60, "interval": 5},
@@ -2831,6 +2834,14 @@ JSONCMD_REALTIME_TRIGGER = {
     },
     COMMAND_PARAMETERS: {
         # describe the json path for each configurable key with value properties and optional value names
+        "sn": {
+            NAME: "device_sn",  # Controller SN
+            VALUE_STATE: "device_sn",
+        },
+        "subSn": {
+            NAME: "sub_device_sn",  # Controller sub device SN for command
+            VALUE_STATE: "device_sn",  # default to controller
+        },
         "config.count": {
             NAME: "set_trigger_count",  # how often to trigger
             VALUE_MIN: 1,
