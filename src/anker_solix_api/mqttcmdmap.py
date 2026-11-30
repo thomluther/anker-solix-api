@@ -18,6 +18,7 @@ from .helpers import (
 EMBEDDED: Final[str] = (
     "embedded"  # name of the json field that contains the embedded message hex data
 )
+JSON: Final[str] = "json"  # name of the field that describes the json command structure
 NAME: Final[str] = "name"  # name of the data field, also used for message descriptions
 TYPE: Final[str] = (
     "type"  # type the data field relevant for de/encoding, must be a byte as defined in DeviceHexDataTypes
@@ -55,6 +56,9 @@ COMMAND_NAME: Final[str] = (
 )
 COMMAND_LIST: Final[str] = (
     "command_list"  # specifies the nested commands to describe multiple commands per message type
+)
+COMMAND_PARAMETERS: Final[str] = (
+    "command_parameters"  # parameters of a json command structure
 )
 COMMAND_ENCODING: Final[str] = "command_encoding"  # encoding_type for command message
 STATE_NAME: Final[str] = (
@@ -1980,7 +1984,7 @@ CMD_DISPLAY_THEME = CMD_COMMON | {
                     MASK: 0x07,
                     MASK_STATE: "clock_settings",
                     STATE_NAME: "theme_type",
-                    VALUE_DEFAULT: 3, # stock web theme type
+                    VALUE_DEFAULT: 3,  # stock web theme type
                 },
             ]
         },
@@ -2017,7 +2021,7 @@ CMD_DISPLAY_THEME = CMD_COMMON | {
             "00": {
                 NAME: "set_theme_url",
                 TYPE: DeviceHexDataTypes.str.value,
-                LENGTH: 0, # variable length, not included in field
+                LENGTH: 0,  # variable length, not included in field
                 STATE_NAME: "theme_url",
                 VALUE_STATE: "theme_url",
             }
@@ -2811,5 +2815,33 @@ CMD_HB_POWER_LIMITS = CMD_COMMON | {
         VALUE_MAX: 7600,
         VALUE_STEP: 1,
         VALUE_STATE: "home_load_preset",
+    },
+}
+
+JSONCMD_REALTIME_TRIGGER = {
+    COMMAND_NAME: SolixMqttCommands.realtime_trigger,
+    JSON: {
+        "subDeviceType": "ems",
+        "cmdId": 4,
+        "config": {"count": 60, "interval": 5},
+        "startTime": 0,
+        "duration": 0,
+        "primary": 0,
+        "type": 0,
+    },
+    COMMAND_PARAMETERS: {
+        # describe the json path for each configurable key with value properties and optional value names
+        "config.count": {
+            NAME: "set_trigger_count",  # how often to trigger
+            VALUE_MIN: 1,
+            VALUE_MAX: 240,
+            VALUE_DEFAULT: 60,
+        },
+        "config.interval": {
+            NAME: "set_trigger_interval",  # trigger interval seconds
+            VALUE_MIN: 1,
+            VALUE_MAX: 30,
+            VALUE_DEFAULT: 5,
+        },
     },
 }

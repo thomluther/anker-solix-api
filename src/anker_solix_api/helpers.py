@@ -204,6 +204,51 @@ def round_by_factor(value: float, factor: float) -> int | float:
     return value if value != 0 else 0
 
 
+def get_path_key(
+    data: dict | list, path: str, default=None
+) -> Any | dict | list | None:
+    """Get a nested dict key or list index based on key.index path."""
+    current = data
+    try:
+        for part in path.split("."):
+            current = current[int(part) if isinstance(current, list) else part]
+    except KeyError, IndexError, TypeError, ValueError:
+        return default
+    else:
+        return current
+
+
+def set_path_key(data: dict | list, path: str, value: Any) -> None:
+    """Set a nested dict key or list index based on key.index path."""
+    current = data
+    parts = path.split(".")
+    for part in parts[:-1]:
+        # create missing parts if no list index
+        if isinstance(current, dict) and part not in current and not part.isdigit():
+            current[part] = {}
+        # create only next list element if missing
+        elif isinstance(current, list) and part.isdigit() and len(current) == int(part):
+            current.append({})
+        current = current[int(part) if isinstance(current, list) else part]
+    current[int(parts[-1]) if isinstance(current, list) else parts[-1]] = value
+
+
+def remove_path_key(data: dict | list, path: str) -> Any | None:
+    """Remove a nested dict key or list index based on key.index path and return removed element."""
+    current = data
+    parts = path.split(".")
+    try:
+        for part in parts[:-1]:
+            current = current[int(part) if isinstance(current, list) else part]
+        item = current[int(parts[-1]) if isinstance(current, list) else parts[-1]]
+        if isinstance(current, list):
+            return current.pop(item)
+        else:
+            return current.pop(item, None)
+    except KeyError, IndexError, TypeError, ValueError:
+        return None
+
+
 def get_solix_product_code(sn: str) -> str:
     """Extract Anker Solix product code from serial number string.
 

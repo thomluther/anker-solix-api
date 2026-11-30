@@ -2409,6 +2409,7 @@ class AnkerSolixApiMonitor:
                     "dc_12v_2",
                     "ac_1",
                     "ac_2",
+                    "powerbank",
                 ]:
                     if m1 := cm and str(mqtt.get(f"{idx}_power", "")):
                         m1 = f"{float(m1):>5.2f}"

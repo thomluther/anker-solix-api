@@ -13,13 +13,17 @@ from .helpers import (
     convert_time,
     convert_timestamp,
     convert_weekdays,
+    get_path_key,
+    remove_path_key,
     round_by_factor,
+    set_path_key,
 )
 from .mqttcmdmap import (
     BYTES,
     COMMAND_LIST,
     EMBEDDED,
     FACTOR,
+    JSON,
     LENGTH,
     MASK,
     NAME,
@@ -34,6 +38,7 @@ from .mqttcmdmap import (
     VALUE_MAX,
     VALUE_MIN,
     VALUE_OPTIONS,
+    VALUE_SKIP,
     VALUE_STATE,
     VALUE_STEP,
 )
@@ -1332,42 +1337,29 @@ class DeviceJsonData:
 
     def update(
         self,
-        name: str | dict,
+        path: str,
         value: float | str | dict | list | bool | None = None,
         desc: dict | None = None,
-        remove: bool = False,
     ) -> Self:
         """Return the updated class instance, exception is raised if value encoding was not successfull."""
-        d_data = None
-        if isinstance(name, dict):
-            # get nested name and data for update
-            if d_name := next(iter(name.keys()), default=""):
-                d_data = self.data.get(d_name) or {}
-                name = str(name.get(d_name) or "")
-            else:
-                raise TypeError(f"Missing json field name in '{name}'")
-        elif not isinstance(name, str):
-            name = None
-        if not name:
-            raise TypeError("Error updating DeviceJsonData: Missing field identifier")
+        if not isinstance(path, str):
+            path = None
+        # check if path exists to avoid new fields are added to defined json structure
+        if not path or get_path_key(self.data, path) is None:
+            raise KeyError(f"Error updating DeviceJsonData due to invalid path identifier: {path}")
+        if not isinstance(desc, dict):
+            desc = {}
         try:
             if isinstance(value, float | int | str):
                 value = self.encode_value(value=value, desc=desc)
-            # Update hex bytes and length
-            if isinstance(d_data, dict):
-                if remove:
-                    d_data.pop(name, None)
-                else:
-                    d_data[name] = value
-                if d_data or d_name in self.data:
-                    self.data[d_name] = d_data
-            elif remove:
-                self.data.pop(name, None)
+            if desc.get(VALUE_SKIP):
+                remove_path_key(self.data, path)
             else:
-                self.data[name] = value
+                set_path_key(self.data, path, value)
+            # Update hex bytes and length
             self._update_hexbytes()
-        except (ValueError, TypeError) as err:
-            raise type(err)(f"Error updating json field {name}: {err!s}") from err
+        except (ValueError, TypeError, KeyError, IndexError) as err:
+            raise type(err)(f"Error updating json path {path}: {err!s}") from err
         else:
             return self
 
@@ -1379,25 +1371,19 @@ class DeviceJsonData:
         """Return the encoded value according to existing or provided value and field description."""
         if not isinstance(desc, dict):
             desc = {}
-        options = desc.get(VALUE_OPTIONS)
-        is_str = isinstance(value, str)
+        # Ignore options for fields following, since their value was already updated during validation
+        options = None if desc.get(VALUE_FOLLOWS) else desc.get(VALUE_OPTIONS)
+        # set parameters for value conversion and encoding
+        divider = desc.get(VALUE_DIVIDER, 1)
         if isinstance(value, str | int | float):
-            # for provided default or state values without value validation descriptions, use value as is
             if not (options or VALUE_MIN in desc or VALUE_MAX in desc):
                 options = (
                     [value]
-                    if VALUE_STATE in desc
+                    if VALUE_STATE in desc or VALUE_FOLLOWS in desc
                     else [desc.get(VALUE_DEFAULT)]
                     if VALUE_DEFAULT in desc
                     else options
                 )
-            # convert string value into float or int
-            if (
-                isinstance(value, str)
-                and value.replace("-", "", 1).replace(".", "", 1).isdigit()
-            ):
-                value = float(value) if "." in value else round(float(value))
-            fieldvalue = round_by_factor(value / (desc.get(VALUE_DIVIDER) or 1), value)
             # get a validated value for encoding, will raise value or Type Error for invalid value or definitions
             fieldvalue = (
                 MqttCmdValidator(
@@ -1409,12 +1395,28 @@ class DeviceJsonData:
                 if value != desc.get(VALUE_DEFAULT)
                 else value
             )
+            if (divider := desc.get(VALUE_DIVIDER)) is not None:
+                if (
+                    isinstance(fieldvalue, str)
+                    and fieldvalue.replace("-", "", 1).replace(".", "", 1).isdigit()
+                ):
+                    fieldvalue = float(fieldvalue) if "." in fieldvalue else round(float(fieldvalue))
+                fieldvalue = round_by_factor(fieldvalue / divider, fieldvalue)
+        # use dict and list as is or convert as described
+        elif isinstance(value, dict | list):
+            if (
+                (converter := desc.get(STATE_CONVERTER))
+                and callable(converter)
+            ):
+                fieldvalue = converter(None, value, None)
+            else:
+                fieldvalue = value
         # use default value if defined in fieldmap
         elif (fieldvalue := desc.get(VALUE_DEFAULT)) is None:
             raise ValueError(
                 f"Expected (default) base type value for encoding, parameter '{desc.get(NAME, '')}' value was {type(value)}: {value!s}, with value options: {options!s}"
             )
-        return str(fieldvalue) if is_str else fieldvalue
+        return fieldvalue
 
     def decode(self) -> str:
         """Return a header and data representation in human readable format."""
@@ -1443,7 +1445,7 @@ class DeviceJsonData:
         isnested = False
         fieldmap = self._get_fieldmap()
         # extract nested json field from mapping for decoding
-        fieldmap = fieldmap.copy().pop("json", fieldmap)
+        fieldmap = fieldmap.copy().pop(JSON, fieldmap)
         if "data" in self.data:
             # extend fieldmap with field descriptions under type_data map
             if isinstance(m_type := self.data.get("type"), str):
@@ -1597,7 +1599,7 @@ class MqttDataStats:
             if isinstance(device_data, DeviceHexData):
                 msg_type = device_data.msg_header.msgtype.hex() or "unknown"
             else:
-                msg_type = "json"
+                msg_type = JSON
             model = device_data.model or model
             length = device_data.length
         elif isinstance(device_data, dict):

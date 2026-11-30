@@ -8,6 +8,7 @@ from .apitypes import SolixDeviceType
 from .mqtt_charger import MODELS as CHARGER_MODELS, SolixMqttDeviceCharger
 from .mqtt_device import SolixMqttDevice
 from .mqtt_generator import MODELS as GENERATOR_MODELS, SolixMqttDeviceGenerator
+from .mqtt_hes import MODELS as HES_MODELS, SolixMqttDeviceHes
 from .mqtt_pps import MODELS as PPS_MODELS, SolixMqttDevicePps
 from .mqtt_solarbank import MODELS as SB_MODELS, SolixMqttDeviceSolarbank
 from .mqtt_various import MODELS as VAR_MODELS, SolixMqttDeviceVarious
@@ -54,6 +55,8 @@ class SolixMqttDeviceFactory:
                     and pn in GENERATOR_MODELS
                 ):
                     return SolixMqttDeviceGenerator(self.api, self.device_sn)
+                if category == SolixDeviceType.HES.value and pn in HES_MODELS:
+                    return SolixMqttDeviceHes(self.api, self.device_sn)
                 if (
                     category
                     in [

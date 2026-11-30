@@ -18,6 +18,8 @@ from .mqttcmdmap import (
     COMMAND_ENCODING,
     COMMAND_LIST,
     COMMAND_NAME,
+    COMMAND_PARAMETERS,
+    JSON,
     LENGTH,
     MASK,
     MASK_STATE,
@@ -40,7 +42,12 @@ from .mqttcmdmap import (
     SolixMqttCommands,
 )
 from .mqttmap import SOLIXMQTTMAP
-from .mqtttypes import DeviceHexData, DeviceHexDataField, MqttCmdValidator
+from .mqtttypes import (
+    DeviceHexData,
+    DeviceHexDataField,
+    DeviceJsonData,
+    MqttCmdValidator,
+)
 
 if TYPE_CHECKING:
     from .api import AnkerSolixApi
@@ -75,7 +82,7 @@ class SolixMqttDevice:
         self.controls: dict = {}
         self._map: dict = {}
         self._filedata: dict = {}
-        self._last_publish: DeviceHexData | None = None
+        self._last_publish: DeviceHexData | DeviceJsonData | None = None
         self.dynamic_descriptions: dict = {}
         self._logger = api_instance.logger()
         # initialize device data
@@ -127,8 +134,13 @@ class SolixMqttDevice:
                         required_number = None
                         # get nested command fields if available
                         fields = fields.get(cmd) or fields
-                        for key, items in fields.items():
-                            if len(key) > 2:
+                        jsoncmd = fields.get(JSON, {})
+                        for key, items in (
+                            fields.get(COMMAND_PARAMETERS, {}).items()
+                            if jsoncmd
+                            else fields.items()
+                        ):
+                            if len(key) > 2 and not jsoncmd:
                                 # No bytefield key, use as is
                                 control[key] = items
                             elif isinstance(items, dict):
@@ -168,7 +180,7 @@ class SolixMqttDevice:
                                             ]
                                         }
                                         # check if valid parameter for command
-                                        if (name := item.get(NAME)) and descriptors:
+                                        if (name := item.get(NAME) or (key if jsoncmd else "")) and descriptors:
                                             # check if validator can be initialized, will throw ValueError or TypeError
                                             if (
                                                 VALUE_STATE not in descriptors
@@ -216,6 +228,9 @@ class SolixMqttDevice:
                                                 == DeviceHexDataTypes.str.value
                                                 and not descriptors.get(VALUE_OPTIONS)
                                             )
+                                            # add path for json command parameters
+                                            if jsoncmd:
+                                                descriptors["path"] = key
                                             # add descriptors
                                             parameters[name] = descriptors
                                             # save reference to descriptor for dynamic updates if state was found
@@ -743,7 +758,7 @@ class SolixMqttDevice:
             )
             return None
         if not (
-            hexdata := generate_mqtt_command(
+            devicedata := generate_mqtt_command(
                 command=command,
                 parameters=parameters,
                 model=self.pn,
@@ -751,7 +766,7 @@ class SolixMqttDevice:
             )
         ):
             self._logger.error(
-                "MQTT device %s (%s) failed to generate hex data for command %s",
+                "MQTT device %s (%s) failed to generate message data for command %s",
                 self.sn,
                 self.pn,
                 command,
@@ -764,7 +779,7 @@ class SolixMqttDevice:
                 self.sn,
                 self.pn,
                 description,
-                hexdata.decode(),
+                devicedata.decode(),
             )
         else:
             try:
@@ -777,7 +792,12 @@ class SolixMqttDevice:
                 # Publish MQTT command
                 _, mqtt_info = self.api.mqttsession.publish(
                     deviceDict=self.device,
-                    hexbytes=hexdata.hex(),
+                    hexbytes=devicedata.hex()
+                    if isinstance(devicedata, DeviceHexData)
+                    else None,
+                    jsondata=devicedata.data
+                    if isinstance(devicedata, DeviceJsonData)
+                    else None,
                     encoding_type=self.controls.get(command, {}).get(COMMAND_ENCODING),
                 )
                 # Wait for publish completion with timeout
@@ -806,8 +826,8 @@ class SolixMqttDevice:
             )
         else:
             self._logger.debug("MQTT device %s (%s) %s", self.sn, self.pn, description)
-            self._last_publish = hexdata
-        return hexdata.hex()
+            self._last_publish = devicedata
+        return devicedata.hex()
 
     async def run_command(  # noqa: C901
         self,

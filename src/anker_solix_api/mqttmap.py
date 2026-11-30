@@ -126,6 +126,8 @@ from .mqttcmdmap import (
     COMMAND_NAME,
     EMBEDDED,
     FACTOR,
+    JSON,
+    JSONCMD_REALTIME_TRIGGER,
     LENGTH,
     MASK,
     NAME,
@@ -3566,6 +3568,47 @@ _A7320_0408 = {
     "fe": {NAME: "msg_timestamp"},
 }
 
+_A1903_0303 = (
+    {
+        # 150W Prime Charger (3 ports)
+        TOPIC: "state_info",
+    }
+    | {
+        f"{0xA2 + idx:02x}": {
+            BYTES: {
+                "00": {NAME: f"{port}_status", TYPE: DeviceHexDataTypes.ui.value},
+                "01": {
+                    NAME: f"{port}_voltage",
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    FACTOR: 0.1,
+                    SIGNED: False,
+                },
+                "03": {
+                    NAME: f"{port}_current",
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    FACTOR: 0.1,
+                    SIGNED: False,
+                },
+                "05": {
+                    NAME: f"{port}_power",
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    FACTOR: 0.1,
+                    SIGNED: False,
+                },
+            }
+        }
+        for idx, port in enumerate(["usbc_1", "usbc_2", "usba_1", "powerbank"])
+    }
+    | {
+        "a6": {
+            NAME: "dc_output_power_total",
+            FACTOR: 0.1,
+            SIGNED: False,
+        },  # all ports + powerbank
+        "fe": {NAME: "msg_timestamp"},
+    }
+)
+
 _A2345_0303 = (
     {
         # 250W Prime Charger
@@ -6476,11 +6519,11 @@ SOLIXMQTTMAP: Final[dict] = {
             "a3": {
                 BYTES: {
                     "00": {
-                        NAME: "output_power_total",  # Output power total (AC + DC)?
+                        NAME: "ac_input_power",  # Input power
                         TYPE: DeviceHexDataTypes.sile.value,
                     },
                     "02": {
-                        NAME: "ac_input_power",  # Input power
+                        NAME: "output_power_total",  # Output power total (AC + DC)
                         TYPE: DeviceHexDataTypes.sile.value,
                     },
                 }
@@ -7447,6 +7490,25 @@ SOLIXMQTTMAP: Final[dict] = {
         # Interval: Irregular, triggered on app actions, no fixed interval
         "0830": _PPS_VERSIONS_0830,
     },
+    # Prime Charger 150W 3 Ports
+    "A1903": {
+        "0200": CMD_STATUS_REQUEST,  # Device status request for message 0a00
+        "0204": CMD_DISPLAY_MODE  # Display brightness: Low (0), Medium (1), High (2)?
+        | {
+            "a2": {
+                **CMD_DISPLAY_MODE["a2"],
+                VALUE_OPTIONS: {"low": 0, "medium": 1, "high": 2},
+            }
+        },
+        # Special realtime trigger (no a2/a3 timeout params, same as A2345)
+        "020b": {
+            k: v for k, v in CMD_REALTIME_TRIGGER.items() if k not in ["a2", "a3"]
+        },
+        # Interval: ~1 second with realtime trigger. USB port consumption data.
+        "0303": _A1903_0303,
+        # Full device status including AC outlet switch states, sent on status request.
+        # "0a00": _A1903_0a00,
+    },
     # Prime Charger 250W
     "A2345": {
         "0200": CMD_STATUS_REQUEST,  # Device status request for message 0a00
@@ -7956,14 +8018,14 @@ SOLIXMQTTMAP: Final[dict] = {
         # Interval: unknown?
         "0500": {
             "a2": {
-                "json": _PP_JSON,
+                JSON: _PP_JSON,
             }
         },
         "0502": {
             "a2": {
                 # 0502 reuses some keys of the shared PP json structure with different meaning,
                 # therefore override those mappings to avoid value flapping in merged device data
-                "json": _PP_JSON
+                JSON: _PP_JSON
                 | {
                     "data": _PP_JSON["data"]
                     | {
@@ -7979,12 +8041,12 @@ SOLIXMQTTMAP: Final[dict] = {
         },
         "0503": {
             "a2": {
-                "json": _PP_JSON,
+                JSON: _PP_JSON,
             }
         },
         "0505": {
             "a2": {
-                "json": _PP_JSON,
+                JSON: _PP_JSON,
             }
         },
         "0601": {
@@ -7993,19 +8055,19 @@ SOLIXMQTTMAP: Final[dict] = {
     },
     # HES X1
     "A5101": {
-        "0057": CMD_REALTIME_TRIGGER,  # for regular status messages
+        "trans": JSONCMD_REALTIME_TRIGGER,  # json command for regular status messages
         # Interval: unknown?
-        "json": _X1_JSON,
+        JSON: _X1_JSON,
     },
     "A5102": {
-        "0057": CMD_REALTIME_TRIGGER,  # for regular status messages
+        "trans": JSONCMD_REALTIME_TRIGGER,  # json command for regular status messages
         # Interval: unknown?
-        "json": _X1_JSON,
+        JSON: _X1_JSON,
     },
     "A5103": {
-        "0057": CMD_REALTIME_TRIGGER,  # for regular status messages
+        "trans": JSONCMD_REALTIME_TRIGGER,  # json command for regular status messages
         # Interval: unknown?
-        "json": _X1_JSON,
+        JSON: _X1_JSON,
     },
     # EV Charger V1
     "A5191": {

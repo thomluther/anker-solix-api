@@ -794,7 +794,7 @@ class AnkerSolixBaseApi:
                             )
                             or str(key).endswith(("_voltage", "_current"))
                             or (
-                                str(key).startswith(("usb", "dc_12v"))
+                                str(key).startswith(("usb", "dc_12v", "powerbank"))
                                 and str(key).endswith("_power")
                             )
                         ) and str(value).replace("-", "", 1).replace(
@@ -826,6 +826,7 @@ class AnkerSolixBaseApi:
                                     "usba_2",
                                     "dc_12v_1",
                                     "dc_12v_2",
+                                    "powerbank",
                                 ]:
                                     power += (
                                         float(check_values.get(f"{i}_power") or 0)
