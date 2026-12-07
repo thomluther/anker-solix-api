@@ -1011,12 +1011,12 @@ class AnkerSolixApiExport:
                     admin=admin,
                 )
                 self._logger.info("Exporting fittings...")
-                # works only for site owners
+                # works only for device owners
                 await self.query(
                     endpoint=API_ENDPOINTS["get_device_fittings"],
                     filename=f"{API_FILEPREFIXES['get_device_fittings']}_{self._randomize(sn, '_sn')}.json",
-                    payload={"site_id": site_id, "device_sn": sn},
-                    replace=[(site_id, "<site_id>"), (sn, "<deviceSn>")],
+                    payload={"device_sn": sn},
+                    replace=[(sn, "<deviceSn>")],
                     admin=admin,
                 )
                 self._logger.info("Exporting load...")

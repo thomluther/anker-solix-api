@@ -804,6 +804,14 @@ class AnkerSolixApiMonitor:
                 f"{'Serial [' + (get_solix_product_code(sn) or '----') + ']':<{col1}}: {sn:<{col2 - 6}} {m1 and (c or cm)}{('(' + m1 + ')') if m1 else '':<{col2 - 18}}{co} "
                 f"{'Admin':<{col3}}: {'YES' if admin else 'NO'}"
             )
+            if group := dev.get("group_info"):
+                CONSOLE.info(
+                    f"{'Group ID':<{col1}}: {(group.get('group_id') or '-------')!s:<{col2}}"
+                )
+                CONSOLE.info(
+                    f"{'Group Name':<{col1}}: {(group.get('group_name') or '-------')!s:<{col2}} "
+                    f"{'Group Main SN':<{col3}}: {dev.get('group_main_sn', '-------')!s}"
+                )
             if m1 := cm and mqtt.get("local_timestamp", 0):
                 m1 = datetime.fromtimestamp(m1).strftime("%Y-%m-%d %H:%M:%S")
                 m2 = cm and datetime.fromtimestamp(
@@ -1564,7 +1572,7 @@ class AnkerSolixApiMonitor:
                 if (main_sn := dev.get("main_sn")) and main_sn != sn:
                     CONSOLE.info(
                         f"{'Main SN':<{col1}}: {main_sn:<{col2}} "
-                        f"{'Main PN':<{col3}}: {dev.get('main_pn', '-----')!s}"
+                        f"{'Main PN':<{col3}}: {self.api.devices.get(main_sn, {}).get('device_pn', '-----')!s}"
                     )
                 if hes := dev.get("hes_data") or {}:
                     CONSOLE.info(

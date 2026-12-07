@@ -120,7 +120,7 @@ from .mqttcmdmap import (
     CMD_TEMP_UNIT,
     CMD_TEMP_UNIT_V2,
     CMD_TIMER_REQUEST,
-    #CMD_TOU_PLAN_V2,
+    # CMD_TOU_PLAN_V2,
     CMD_USB_PORT_SWITCH,
     COMMAND_LIST,
     COMMAND_NAME,
@@ -2404,6 +2404,62 @@ _A1790_0405 = {
     "d9": {
         NAME: "light_mode"
     },  # LED light mode: Off (0), Low (1), Medium (2), High (3), Blinking (4)
+    "e4": {
+        # AC adapter field
+        BYTES: {
+            "00": [
+                {
+                    NAME: "ac_adapter_switch",
+                    MASK: 0x01,
+                },
+                {
+                    NAME: "ac_adapter_plug_status",
+                    MASK: 0x02,
+                },
+            ],
+            "01": {
+                NAME: "ac_adapter_power",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "03": {
+                NAME: "ac_adapter_voltage",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "05": {
+                NAME: "ac_adapter_120v_running_power",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "07": {
+                NAME: "ac_adapter_120v_input_limit_max",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "09": {
+                NAME: "ac_adapter_240v_running_power",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "11": {
+                NAME: "ac_adapter_240v_input_limit_max",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
+    "e5": {
+        # AC adapter field
+        BYTES: {
+            "00": {
+                NAME: "ac_adapter_version?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "02": {
+                NAME: "ac_adapter_sn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+            "19": {
+                NAME: "ac_adapter_pn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+        }
+    },
     "e6": {NAME: "ac_input_limit_max"},  # Maximum value for control
     "f6": {
         # sile type that contains 2 chars

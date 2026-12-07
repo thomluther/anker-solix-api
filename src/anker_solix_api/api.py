@@ -162,6 +162,7 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                     device["owner_user_id"] = value
             calc_capacity = False  # Flag whether capacity may need recalculation
             cap_change = False  # Flag whether capacity change was identified
+            update_group = False
             for key, value in devData.items():
                 try:
                     if key in ["product_code", "device_pn"] and value:
@@ -286,6 +287,17 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                             if "wifi" not in (value or []):
                                 device["is_passive"] = True
                             device[key] = value
+                        elif key == "group_info":
+                            device[key] = value
+                            if (value or {}).get("group_id"):
+                                if value.get("is_main_device"):
+                                    update_group = device.get("group_main_sn") != sn
+                                    device["group_main_sn"] = sn
+                                else:
+                                    update_group = (
+                                        device.get("is_subdevice") is not True
+                                    )
+                                    device["is_subdevice"] = True
                         else:
                             device[key] = value
                     elif (
@@ -1414,6 +1426,24 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                     if "battery_energy" not in device:
                         # leave energy empty until it can be calculated
                         device["battery_energy"] = ""
+            # check that main device is defined for all sub devices
+            if update_group:
+                if group_id := (device.get("group_info") or {}).get("group_id"):
+                    group_devs = [
+                        d
+                        for d in self.devices.values()
+                        if group_id == (d.get("group_info") or {}).get("group_id")
+                    ]
+                    if main_sn := device.get("group_main_sn") or (
+                        [
+                            d
+                            for d in group_devs
+                            if d.get("group_info").get("is_main_device")
+                        ]
+                        or [{}]
+                    )[0].get("group_main_sn"):
+                        for dev in [d for d in group_devs if d.get("is_subdevice")]:
+                            dev["group_main_sn"] = main_sn
 
             self.devices[str(sn)] = device
         return sn
@@ -1995,10 +2025,8 @@ class AnkerSolixApi(AnkerSolixBaseApi):
             toFile=toFile,
         )
 
-    async def get_device_fittings(
-        self, siteId: str, deviceSn: str, fromFile: bool = False
-    ) -> dict:
-        r"""Get device fittings.
+    async def get_device_fittings(self, deviceSn: str, fromFile: bool = False) -> dict:
+        r"""Get device fittings for owned devices.
 
         Example data:
         {"data": [{
@@ -2007,7 +2035,7 @@ class AnkerSolixApi(AnkerSolixBaseApi):
             "bt_ble_id": "","bt_ble_mac": "FC1CEA253CDB","link_time": 1707127936
         }]}
         """
-        data = {"site_id": siteId, "device_sn": deviceSn}
+        data = {"device_sn": deviceSn}
         if fromFile:
             resp = await self.apisession.loadFromFile(
                 Path(self.testDir())

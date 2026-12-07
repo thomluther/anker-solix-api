@@ -127,12 +127,12 @@ async def poll_sites(  # noqa: C901
                 await api.get_currency_list(fromFile=fromFile)
             # Get product list once for device names if no admin and save it in account cache
             if "products" not in api.account:
-                if not admin and ({ApiCategories.account_info} - exclude):
-                    api._update_account(
-                        {"products": await api.get_products(fromFile=fromFile)}
-                    )
-                else:
-                    # Used defined codes for required device feature identification
+                if ({ApiCategories.account_info} - exclude) and (
+                    products := await api.get_products(fromFile=fromFile)
+                ):
+                    api._update_account({"products": products})
+                elif admin:
+                    # Used defined codes for required device feature identification if query not allowed or not working
                     api._update_account({"products": PRODUCT_CODES})
             # Add any missing site device to cache
             for dev in [
@@ -1258,9 +1258,7 @@ async def poll_device_details(  # noqa: C901
                             "Getting api %s fittings for device",
                             api.apisession.nickname,
                         )
-                        await api.get_device_fittings(
-                            siteId=site_id, deviceSn=sn, fromFile=fromFile
-                        )
+                        await api.get_device_fittings(deviceSn=sn, fromFile=fromFile)
                 else:
                     # Note: get_device_load always seems to return SB1 schedule format, which does not contain useful values for the SB2+
                     # Fetch Solarbank 2+ device parameters once per site

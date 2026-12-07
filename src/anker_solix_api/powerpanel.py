@@ -284,7 +284,7 @@ class AnkerSolixPowerpanelApi(AnkerSolixBaseApi):
                 site_devs = [
                     d for d in self.devices.values() if site_id == d.get("site_id")
                 ]
-                if main_sn := ([d for d in site_devs if d.get("is_primary")] or [{}])[
+                if main_sn := device.get("main_sn") or ([d for d in site_devs if d.get("is_primary")] or [{}])[
                     0
                 ].get("main_sn"):
                     for dev in [d for d in site_devs if d.get("is_subdevice")]:
