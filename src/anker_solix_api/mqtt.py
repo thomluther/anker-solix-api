@@ -80,6 +80,25 @@ class AnkerSolixMqttSession:
         # Variable to exchange MID for connections
         self.mids: dict = {}
         self.testdir: str = self.apisession.testDir()
+        # Map known BT MACs to device SN and PN
+        self.bt_map: dict = {}
+
+    def update_bt_map(
+        self,
+        device_map: dict,
+    ) -> None:
+        """Update the BT MAC mapping based on provided device map."""
+        if not isinstance(device_map, dict):
+            device_map = {}
+        self.bt_map = {
+            mac: {
+                key: item
+                for key, item in dev.items()
+                if key in ["device_sn", "device_pn"]
+            }
+            for dev in device_map.values()
+            if (mac := dev.get("bt_ble_mac"))
+        }
 
     def on_connect(
         self,
@@ -88,7 +107,7 @@ class AnkerSolixMqttSession:
         flags: mqtt.ConnectFlags,
         reason_code: mqtt.ReasonCode,
         properties: mqtt.Properties | None,
-    ):
+    ) -> None:
         """Define callback when the client receives a CONNACK response from the server."""
         if reason_code.is_failure:
             self._logger.error(
@@ -130,7 +149,7 @@ class AnkerSolixMqttSession:
 
     def on_message(
         self, client: mqtt.Client, userdata: mqtt.Any, msg: mqtt.MQTTMessage
-    ):
+    ) -> None:
         """Define callback when a PUBLISH message is received from the server."""
         # update mqtt stats
         self.mqtt_stats.add_bytes(count=len(msg.payload))
@@ -187,7 +206,7 @@ class AnkerSolixMqttSession:
             hd = None
             if "data" in payload:
                 # structure hex data and extract values
-                hd = DeviceHexData(model=model, hexbytes=data)
+                hd = DeviceHexData(model=model, mac_map=self.bt_map, hexbytes=data)
             elif "trans" in payload:
                 # structure json data and extract values
                 hd = DeviceJsonData(model=model, hexbytes=data)
@@ -207,7 +226,7 @@ class AnkerSolixMqttSession:
             elif device_sn and model:
                 extracted_values = hd.values()
                 # get embedded data from other devices
-                if embedded_list := extracted_values.get(EMBEDDED):
+                if (embedded_list := extracted_values.get(EMBEDDED)) is not None:
                     for edata in embedded_list:
                         embedded_sn = edata.get("sn", "")
                         device = self.mqtt_data.get(embedded_sn) or {}
@@ -248,7 +267,7 @@ class AnkerSolixMqttSession:
         flags: mqtt.ConnectFlags,
         reason_code: mqtt.ReasonCode,
         properties: mqtt.Properties | None,
-    ):
+    ) -> None:
         """Define callback when the client disconnects from the server."""
         self._logger.debug(
             "Api %s MQTT session client disconnected from Anker Solix MQTT server: %s(%s)",
@@ -264,7 +283,7 @@ class AnkerSolixMqttSession:
         mid: int,
         reason_code_list: list[mqtt.ReasonCode],
         properties: mqtt.Properties | None,
-    ):
+    ) -> None:
         """Define callback when the client subscribes to a topic."""
         # lookup the message ID for subscriped topic
         topic = self.mids.pop(str(mid), None)
@@ -295,7 +314,7 @@ class AnkerSolixMqttSession:
         mid: int,
         reason_code_list: list[mqtt.ReasonCode],
         properties: mqtt.Properties | None,
-    ):
+    ) -> None:
         """Define callback when the client unsubscribes from a topic."""
         # lookup the message ID for subscriped topic
         topic = self.mids.pop(str(mid), None)
@@ -324,7 +343,7 @@ class AnkerSolixMqttSession:
         mid: int,
         reason_code: mqtt.ReasonCode,
         properties: mqtt.Properties,
-    ):
+    ) -> None:
         """Define callback when the client publishes a message."""
         if reason_code and reason_code.is_failure:
             self._logger.error(

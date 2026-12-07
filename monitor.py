@@ -770,8 +770,8 @@ class AnkerSolixApiMonitor:
                                     f"{'Backup End':<{col3}}: {convert_isotimestamp(rng.get('end_time')) or '----.--.-- --:--'!s}"
                                 )
                                 CONSOLE.info(
-                                    f"{'Charge Time':<{col1}}: {str(rng.get('charging_time','')) or '----'!s:<{col2}} "
-                                    f"{'UUID':<{col3}}: {rng.get('uuid','')!s}"
+                                    f"{'Charge Time':<{col1}}: {str(rng.get('charging_time', '')) or '----'!s:<{col2}} "
+                                    f"{'UUID':<{col3}}: {rng.get('uuid', '')!s}"
                                 )
                         if disaster := status.get("current_disaster_detail"):
                             m1 = str(disaster.get("disaster_type", ""))
@@ -865,9 +865,11 @@ class AnkerSolixApiMonitor:
             upgrade = dev.get("auto_upgrade")
             ota = dev.get("is_ota_update")
             m1 = c and mqtt.get("sw_version", "")
+            m2 = cm and mqtt.get("ota_progress", "")
             CONSOLE.info(
                 f"{'SW Version':<{col1}}: {m1 and c}{(m1 or (dev.get('sw_version', 'Unknown')) + ' (' + ('Unknown' if ota is None else 'Updt' if ota else 'Ok') + ')'):<{col2}}{co} "
-                f"{'Auto-Upgrade':<{col3}}: {'Unknown' if upgrade is None else 'Enabled' if upgrade else 'Disabled'} (OTA {dev.get('ota_version') or 'Unknown'})"
+                f"{'Auto-Upgrade':<{col3}}: {'Unknown' if upgrade is None else 'Enabled' if upgrade else 'Disabled'} (OTA {dev.get('ota_version') or 'Unknown'}) "
+                f" {m2 and (c or cm)}{(str(m2) + ' %') if m2 else ''}{co}"
             )
             for item in dev.get("ota_children") or []:
                 ota = item.get("need_update")
@@ -1010,8 +1012,8 @@ class AnkerSolixApiMonitor:
                 m2 = cm and mqtt.get("generator_plug_status", "")
                 if m1 or str(m2):
                     CONSOLE.info(
-                        f"{'Generator Power':<{col1}}:{m1 and (c or cm)}{m1 or '----':>5} {unit:<{col2 - 5}}{co} "
-                        f"{'Generator Plug':<{col3}}:{str(m2) and (c or cm)} {('Connected' if m2 == 1 else 'Disconnected' if m2 == 0 else 'Unknown')} ({'-' if m2 is None else str(m2)}){co}"
+                        f"{'Generator Power':<{col1}}: {m1 and (c or cm)}{m1 or '----':>5} {unit:<{col2 - 5}}{co} "
+                        f"{'Generator Plug':<{col3}}: {str(m2) and (c or cm)}{('Connected' if m2 == 1 else 'Disconnected' if m2 == 0 else 'Unknown')} ({'-' if not m2 else str(m2)}){co}"
                     )
                 for i in range(1, 7):
                     if m1 := cm and mqtt.get(f"device_{i}_sn", ""):
@@ -1053,6 +1055,13 @@ class AnkerSolixApiMonitor:
                             CONSOLE.info(
                                 f"{'Dev ' + str(i) + ' PV 3':<{col1}}:{m1 and (c or cm)}{m1 or '----':>5} {unit:<{col2 - 5}}{co} "
                                 f"{'Dev ' + str(i) + ' PV 4':<{col3}}:{m2 and (c or cm)}{m2 or '----':>5} {unit}{co}"
+                            )
+                        m1 = cm and str(mqtt.get(f"device_{i}_bt_mac", ""))
+                        m2 = cm and mqtt.get(f"device_{i}_plug_status", "")
+                        if m1 or str(m2):
+                            CONSOLE.info(
+                                f"{'Dev ' + str(i) + ' BT MAC':<{col1}}: {m1 and (c or cm)}{m1 or '------------':<{col2}}{co} "
+                                f"{'Dev ' + str(i) + ' Plug':<{col3}}:{str(m2) and (c or cm)} {('Connected' if m2 == 1 else 'Disconnected' if m2 == 0 else 'Unknown')} ({'-' if m2 is None else str(m2)}){co}"
                             )
                     else:
                         break
@@ -1628,8 +1637,8 @@ class AnkerSolixApiMonitor:
                 if m1 := cm and mqtt.get("generator_power", ""):
                     m2 = cm and mqtt.get("generator_plug_status", "")
                     CONSOLE.info(
-                        f"{'Generator Power':<{col1}}:{m1 and (c or cm)}{m1 or '----':>5} {unit:<{col2 - 6}}{co} "
-                        f"{'Generator Plug':<{col3}}:{str(m2) and (c or cm)} {('Connected' if m2 == 1 else 'Disconnected' if m2 == 0 else 'Unknown')} ({'-' if m2 is None else str(m2)}){co}"
+                        f"{'Generator Power':<{col1}}: {m1 and (c or cm)}{m1 or '----':>5} {unit:<{col2 - 6}}{co} "
+                        f"{'Generator Plug':<{col3}}: {str(m2) and (c or cm)}{('Connected' if m2 == 1 else 'Disconnected' if m2 == 0 else 'Unknown')} ({'-' if not m2 else str(m2)}){co}"
                     )
                 if m1 := cm and mqtt.get("generator_to_home_power", ""):
                     m2 = cm and mqtt.get("generator_to_battery_power", "")
@@ -1970,6 +1979,7 @@ class AnkerSolixApiMonitor:
                 SolixDeviceType.PPS.value,
                 SolixDeviceType.SOLARBANK_PPS.value,
                 SolixDeviceType.CHARGER.value,
+                SolixDeviceType.POWERBANK.value,
             ]:
                 if m2 := str(dev.get("status", "")):
                     CONSOLE.info(
@@ -2063,7 +2073,7 @@ class AnkerSolixApiMonitor:
                         f"{'Cust. Load Type':<{col3}}: {str(m2) and (c or cm)}{get_enum_name(SolixPpsPresetLoadType, m2, '----').replace('_', ' ').title()} ({str(m2) or '-'}){co}"
                     )
                 m1 = cm and str(mqtt.get("working_status", ""))
-                if m1:
+                if m1 or m2:
                     CONSOLE.info(
                         f"{'Work Status':<{col1}}: {m1 and (c or cm)}{get_enum_name(SolixPpsWorkStatus, m1, '----').replace('_', ' ').title() + ' (' + (m1 or '-') + ')':<{col2}}{co} "
                     )
@@ -2104,16 +2114,41 @@ class AnkerSolixApiMonitor:
                     m1 = (
                         f"{int(m1):02d}:{mqtt.get('clock_display_start_minute') or 0:02d}"
                         if m1
+                        else f"{int(m1) // 60:02d}:{int(m1) % 60:02d}"
+                        if (
+                            m1 := (
+                                cm and str(mqtt.get("clock_display_start_minutes", ""))
+                            )
+                        )
                         else m1
                     )
                     m3 = (
                         f"{int(m3):02d}:{mqtt.get('clock_display_end_minute') or 0:02d}"
                         if m3
+                        else f"{int(m3) // 60:02d}:{int(m3) % 60:02d}"
+                        if (
+                            m3 := (
+                                cm and str(mqtt.get("clock_display_end_minutes", ""))
+                            )
+                        )
                         else m3
                     )
                     CONSOLE.info(
                         f"{'Clock schedule':<{col1}}: {m1 and (c or cm)}{m1 or '--:--'}{co} - {m3 and (c or cm)}{m3 or '--:--':<{col2 - 8}}{co} "
                         f"{'Weekdays':<{col3}}: {m2 and (c or cm)}{m2}{co}"
+                    )
+                m1 = cm and mqtt.get("display_night_switch", "")
+                m3 = cm and str(mqtt.get("display_night_brightness_level", ""))
+                m2 = cm and str(mqtt.get("display_night_start_minutes", ""))
+                m4 = cm and str(mqtt.get("display_night_end_minutes", ""))
+                if str(m1) or m2 or m4:
+                    m2 = f"{int(m2) // 60:02d}:{int(m2) % 60:02d}" if m2 else m2
+                    m4 = f"{int(m4) // 60:02d}:{int(m4) % 60:02d}" if m4 else m4
+                    # convert level into percentage, capped by 5% min and 100% max
+                    CONSOLE.info(
+                        f"{'Night Sw/Bright':<{col1}}: {str(m1) and (c or cm)}{get_enum_name(SolixSwitchMode, m1, str(m1) or '---').upper():>3}{co} / "
+                        f"{m3 and (c or cm)}{min(100, max(5, int(m3) * 20)) if m3 else '---':>3} {'%' + ('' if not m3 else ' (' + m3 + ')'):<{col2 - 10}}{co} "
+                        f"{'Night schedule':<{col3}}: {m2 and (c or cm)}{m2 or '--:--'}{co} - {m4 and (c or cm)}{m4 or '--:--'}{co}"
                     )
                 m1 = cm and mqtt.get("ac_output_power_switch", "")
                 m2 = cm and mqtt.get("dc_output_power_switch", "")
@@ -2427,6 +2462,7 @@ class AnkerSolixApiMonitor:
                         idxstr = (
                             idx.replace("usb", "usb-" if idx != "usb" else idx)
                             .replace("_", "" if idx.startswith("usb") else " ")
+                            .replace("power", "pwr")
                             .upper()
                         )
                         CONSOLE.info(
@@ -2563,8 +2599,10 @@ class AnkerSolixApiMonitor:
                 if m2 := cm and mqtt.get("charge_voltage_limit", ""):
                     m2 = f"{float(m2):.1f}"
                 if m1 or m2:
+                    if (m3 := cm and mqtt.get("battery_current", "")) and "." in m3:
+                        m3 = f"{float(m3):.1f}"
                     CONSOLE.info(
-                        f"{'Battery Voltage':<{col1}}: {m1 and (c or cm)}{m1 or '--.-':>4} {'V':<{col2 - 5}}{co} "
+                        f"{'Battery V / A':<{col1}}: {m1 and (c or cm)}{m1 or '--.-':>4} V{co} / {m3 and (c or cm)}{m3 or '--.-':>4} {'A':<{col2 - 14}}{co} "
                         f"{'Voltage Limit':<{col3}}: {m2 and (c or cm)}{m2 or '--.-':>4} V{co}"
                     )
                 m1 = cm and mqtt.get("charge_power_limit_min", "")
@@ -2614,6 +2652,13 @@ class AnkerSolixApiMonitor:
                         f"{('Dev 1   [' + (c or cm) + (m3 or '-----') + co + ']'):<{col1}}: {(c or cm)}{(m1 or '-' * 17):<{col2}}{co} "
                         f"{'Dev 1 SoC / Tmp':<{col3}}: {(c or cm)}{soc} / {m4}{co}"
                     )
+                    m1 = cm and str(mqtt.get("device_1_bt_mac", ""))
+                    m2 = cm and mqtt.get("device_1_plug_status", "")
+                    if m1 or str(m2):
+                        CONSOLE.info(
+                            f"{'Dev 1 BT MAC':<{col1}}: {m1 and (c or cm)}{m1 or '------------':<{col2}}{co} "
+                            f"{'Dev 1 Plug':<{col3}}:{str(m2) and (c or cm)} {('Connected' if m2 == 1 else 'Disconnected' if m2 == 0 else 'Unknown')} ({'-' if m2 is None else str(m2)}){co}"
+                        )
                 m1 = cm and str(mqtt.get("silent_mode_start_minutes", ""))
                 m3 = cm and str(mqtt.get("silent_mode_end_minutes", ""))
                 if m1 or m3:
@@ -2674,10 +2719,14 @@ class AnkerSolixApiMonitor:
                         (c or cm) and mqtt.get("tou_mode_schedule")
                     ):
                         CONSOLE.info(f"{'-' * 80}")
-                        common.print_pps_schedule({"tou_mode_schedule": schedule}, c or cm)
+                        common.print_pps_schedule(
+                            {"tou_mode_schedule": schedule}, c or cm
+                        )
                     if schedule := (c or cm) and mqtt.get("ac_output_schedule"):
                         CONSOLE.info(f"{'-' * 80}")
-                        common.print_pps_schedule({"ac_output_schedule": schedule}, c or cm)
+                        common.print_pps_schedule(
+                            {"ac_output_schedule": schedule}, c or cm
+                        )
 
             else:
                 if "battery_capacity" in dev:

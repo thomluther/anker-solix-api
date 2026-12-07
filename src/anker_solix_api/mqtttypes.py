@@ -23,11 +23,14 @@ from .mqttcmdmap import (
     COMMAND_LIST,
     EMBEDDED,
     FACTOR,
+    HEX,
     JSON,
     LENGTH,
     MASK,
     NAME,
+    NOTYPE,
     OFFSET,
+    REVERSED,
     SIGNED,
     STATE_CONVERTER,
     STATE_NAME,
@@ -159,8 +162,8 @@ class DeviceHexDataField:
     """Dataclass to structure Solix device hex data field as received from MQTT or BT transmissions.
 
     Common data field structure:
-    XX       | 1 Byte data field name (A1, A2, A3 ...), naming can be different per device model and message type
-    XX       | 1 Byte data length (bytes following until end of field)
+    XX       | 1 Byte data field name/tag (A1, A2, A3 ...), naming can be different per device model and message type
+    XX (XX)  | 1-2 Bytes data length (bytes following until end of field)
     XX ...   | 1-xx Bytes data, where first Byte in data typically indicates the value type of the data (if data length is > 2)
     """
 
@@ -210,37 +213,68 @@ class DeviceHexDataField:
             else:
                 self.f_length = int.from_bytes(hexbytes[1:2])
             if 0 < self.f_length <= len(hexbytes) - 2:
+                # check if type byte included, first byte after length byte(s) is potential value type
                 if (
                     self.f_length > 1
                     and bytes(hexbytes[1 + self._len_bytes : 2 + self._len_bytes])
                     < b"10"
                 ):
-                    if self._len_bytes > 1:
-                        # 2 byte length with str field
-                        self.f_type = hexbytes[3:4]
-                        self.f_value = hexbytes[4 : 3 + self.f_length]
-                    else:
-                        # field with value type
-                        self.f_type = hexbytes[2:3]
-                        self.f_value = hexbytes[3 : 2 + self.f_length]
-                    self._check_json()
-                    # check if str field length is correct or missing last byte
+                    # Set potential type and value depending on length bytes
+                    self.f_type = hexbytes[1 + self._len_bytes : 2 + self._len_bytes]
+                    self.f_value = hexbytes[
+                        2 + self._len_bytes : 1 + self._len_bytes + self.f_length
+                    ]
+                    # cross check length with fixed type length and exclude type if required
                     if (
-                        self.f_type == DeviceHexDataTypes.str.value
-                        and (
-                            next_byte := hexbytes[
-                                1 + self._len_bytes + self.f_length : 2
-                                + self._len_bytes
-                                + self.f_length
-                            ]
+                        (
+                            self.f_type == DeviceHexDataTypes.ui.value
+                            and self.f_length == 1
                         )
-                        and next_byte < self.f_name
+                        or (
+                            self.f_type == DeviceHexDataTypes.sile.value
+                            and self.f_length == 2
+                        )
+                        or (
+                            self.f_type
+                            in [
+                                DeviceHexDataTypes.var.value,
+                                DeviceHexDataTypes.sfle.value,
+                            ]
+                            and self.f_length == 4
+                        )
                     ):
-                        # byte is no field name, include in string if decodable
+                        # type matches length without value type and must be adjusted
+                        self.f_type = bytearray()
+                        self.f_value = hexbytes[
+                            1 + self._len_bytes : 0 + self._len_bytes + self.f_length
+                        ]
+                    self._check_json()
+                    # embedded messages can miss checksum byte in field length byte
+                    embedded = self.f_value[0:2] == b"\xff\x09" and (
+                        self.f_value[4:6] == b"\x03\x01"
+                        or self.f_value[4:7] == b"\x03\x00\x0f"
+                    )
+                    # check if str/embedded field length is correct or missing last byte
+                    if self.f_type == DeviceHexDataTypes.str.value and (
+                        (
+                            (
+                                next_byte := hexbytes[
+                                    1 + self._len_bytes + self.f_length : 2
+                                    + self._len_bytes
+                                    + self.f_length
+                                ]
+                            )
+                            and next_byte < self.f_name
+                        )
+                        or embedded
+                    ):
+                        # if byte is no field name, include in string if decodable or potential embedded checksum byte
                         with contextlib.suppress(UnicodeDecodeError):
-                            next_byte.decode()
-                            self.f_length += 1
-                            self.f_value += next_byte
+                            if (
+                                embedded and not (b"\xa1" <= next_byte <= b"\xa4")
+                            ) or next_byte.decode():
+                                self.f_length += 1
+                                self.f_value += next_byte
                 else:
                     # field with single byte value
                     self.f_type = bytearray()
@@ -295,7 +329,8 @@ class DeviceHexDataField:
         b = (
             self.f_name
             + self.f_length.to_bytes(
-                length=(self.f_length.bit_length() + 7) // 8, byteorder="little"
+                length=max((self.f_length.bit_length() + 7) // 8, self._len_bytes),
+                byteorder="little",
             )
             + self.f_type
             + self.f_value
@@ -308,12 +343,27 @@ class DeviceHexDataField:
         """Return a dictionary representation of the class fields."""
         return asdict(self)
 
-    def decode(self) -> str:
+    def decode(self, fieldmap: dict | None = None) -> str:
         """Return the data field representation in human readable format, including color highlighting."""
+        if not isinstance(fieldmap, dict):
+            fieldmap = {}
         if self.f_name:
+            # consider type belongs to value if excluded
+            f_type = self.f_type.copy()
+            f_value = self.f_value.copy()
+            # include type in value if specified or description length demands for it
+            if (
+                (
+                    (length := abs(int(fieldmap.get(LENGTH, 0))))
+                    and length == self.f_length
+                )
+                or fieldmap.get(NOTYPE)
+            ) and f_type:
+                f_value = f_type + f_value
+                f_type = bytearray()
             typ = (
-                DeviceHexDataTypes(bytes(self.f_type)).name
-                if bytes(self.f_type) in DeviceHexDataTypes
+                DeviceHexDataTypes(bytes(f_type)).name
+                if bytes(f_type) in DeviceHexDataTypes
                 else DeviceHexDataTypes.unk.name
             )
             tcol = (
@@ -326,7 +376,7 @@ class DeviceHexDataField:
                     Color.MAG,
                     Color.BLUE,
                 ][ti]
-                if self.f_type and 0 <= (ti := int.from_bytes(self.f_type)) <= 6
+                if f_type and 0 <= (ti := int.from_bytes(f_type)) <= 6
                 else Color.RED
             )
 
@@ -343,42 +393,40 @@ class DeviceHexDataField:
                         [
                             str(
                                 int.from_bytes(
-                                    self.f_value[0:2], byteorder="little", signed=True
+                                    f_value[0:2], byteorder="little", signed=True
                                 )
                             ),
                             str(
                                 int.from_bytes(
-                                    self.f_value[2:4], byteorder="little", signed=True
+                                    f_value[2:4], byteorder="little", signed=True
                                 )
                             ),
                         ]
                     )
                     if typ == DeviceHexDataTypes.var.name
-                    else str(int.from_bytes(self.f_value, byteorder="little"))
+                    else str(int.from_bytes(f_value, byteorder="little"))
                 )
                 # signed int little endian
-                sile = str(
-                    int.from_bytes(self.f_value, byteorder="little", signed=True)
-                )
+                sile = str(int.from_bytes(f_value, byteorder="little", signed=True))
                 # float little endian, convert via struct
                 # '<f' little-endian 32-bit float (4 Bytes, single)
                 fle = (
-                    f"{struct.unpack('<f', self.f_value)[0]:>5.3f}"
-                    if len(self.f_value) == 4
+                    f"{struct.unpack('<f', f_value)[0]:>5.3f}"
+                    if len(f_value) == 4
                     else ""
                 )
                 # double little endian, convert via struct
                 # '<d' → little-endian 64-bit float (8 Bytes, double)
                 dle = (
-                    f"{struct.unpack('<d', self.f_value)[0]:>5.3f}"
-                    if len(self.f_value) == 8
+                    f"{struct.unpack('<d', f_value)[0]:>5.3f}"
+                    if len(f_value) == 8
                     else ";".join(
                         [
-                            str(int.from_bytes(self.f_value[i : i + 1]))
-                            for i in range(len(self.f_value))
+                            str(int.from_bytes(f_value[i : i + 1]))
+                            for i in range(len(f_value))
                         ]
                     )
-                    if 2 <= len(self.f_value) <= 4
+                    if 2 <= len(f_value) <= 4
                     else ""
                 )
             else:
@@ -387,12 +435,12 @@ class DeviceHexDataField:
                     # field will be printed by DeviceHexData class with model type decoding
                     uile = ""
                 else:
-                    uile = f"{bytes(self.f_value)!s:<15}"
+                    uile = f"{bytes(f_value)!s:<15}"
                 sile = ""
                 fle = ""
                 dle = ""
             s = f"{Color.RED}{self.f_name.hex()!s:<2}{Color.OFF} {self.f_length.to_bytes(length=self._len_bytes, byteorder='little').hex():>4} "
-            s += f"{tcol}{(self.f_type.hex().replace('fe', '00') or '--')!s:<4}{Color.OFF}  {self.f_value.hex(':')}\n"
+            s += f"{tcol}{(f_type.hex().replace('fe', '00') or '--')!s:<4}{Color.OFF}  {f_value.hex(':')}\n"
             s += f"{'└->':<3}{self.f_length!s:>4} {tcol}{typ!s:<5}{Color.OFF} "
             s += f"{tcol if typ in [DeviceHexDataTypes.ui.name, DeviceHexDataTypes.str.name] else ''}{uile:>15}{Color.OFF if typ in [DeviceHexDataTypes.ui.name, DeviceHexDataTypes.str.name] else ''} "
             s += f"{tcol if typ == DeviceHexDataTypes.sile.name else ''}{sile:>15}{Color.OFF if typ == DeviceHexDataTypes.sile.name else ''} "
@@ -438,6 +486,20 @@ class DeviceHexDataField:
                 ]
                 else fieldtype
             )
+        hexdata = hexdata.copy()
+        if not isinstance(fieldmap, list):
+            # include type in value if specified
+            if (
+                (
+                    (length := abs(int(fieldmap.get(LENGTH, 0))))
+                    and length == self.f_length
+                )
+                or fieldmap.get(NOTYPE)
+            ) and self.f_type:
+                hexdata = self.f_type + hexdata
+            # reverse the bytes if specified
+            if fieldmap.get(REVERSED):
+                hexdata.reverse()
         match fieldtype:
             case DeviceHexDataTypes.str.value:
                 # various number of bytes, string (Base type), use only printable part
@@ -445,6 +507,9 @@ class DeviceHexDataField:
                     if "timestamp" in name:
                         # convert ms string into timestamp value of seconds
                         values[name] = convert_timestamp(hexdata, ms=True)
+                    elif fieldmap.get(HEX):
+                        # convert bytes to hex string
+                        values[name] = hexdata.hex().upper()
                     else:
                         # convert bytes to string
                         values[name] = "".join(
@@ -564,8 +629,6 @@ class DeviceHexDataField:
                     if "version" in name or "sw_" in name:
                         # convert int to string for version numbering
                         if isinstance(value, list):
-                            if fieldmap.get("reversed"):
-                                value.reverse()
                             value = ".".join(str(v) for v in value)
                         else:
                             value = ".".join(str(value))
@@ -651,8 +714,8 @@ class DeviceHexDataField:
                 # 06 can be many bytes, mix of Str and Byte values
                 # A mapping must specify start byte string ("00"-"len-1") for fields, field description needs TYPE,
                 # with a DeviceHexDataTypes base type for value conversion (ui=1, sile=2, sfle=4 bytes).
-                # The optional LENGTH with int for byte count can be specified (default is 0 if no base type used),
-                # where Length of 0 indicates that first byte contains variable field length, e.g. for str type
+                # The optional LENGTH with int for byte count can be specified (default is to use first byte as value length
+                # LENGTH=0 is also variable length, but will use the whole field remainder as value,
                 # FACTOR can be specified optionally for value conversion
                 # A list of fieldmaps can be provided with flexible byte positions from the beginning of the fields
                 # The listed fieldmaps are used sequentially, a byte offset can be specified in relation to actual field start position
@@ -812,9 +875,13 @@ class DeviceHexDataField:
                     )
                 self.f_value[offset : offset + len(val)] = val
             # Update data length
+            if desc.get(NOTYPE):
+                self.f_type = bytearray()
             self.f_length = len(self.f_type) + len(self.f_value)
             if self.f_length > 255:
                 self._len_bytes = 2
+            else:
+                self._len_bytes = 1
             self._check_json()
         except (ValueError, TypeError) as err:
             raise type(err)(
@@ -886,7 +953,11 @@ class DeviceHexDataField:
         match fieldtype:
             case DeviceHexDataTypes.str.value:
                 # various number of bytes, encode provided string for base type
-                hexvalue = bytearray(str(fieldvalue).encode())
+                if desc.get(HEX):
+                    # convert hex string to bytes
+                    hexvalue = bytearray.fromhex(str(fieldvalue))
+                else:
+                    hexvalue = bytearray(str(fieldvalue).encode())
                 # fill length with \x00 or cut value length
                 if length := abs(int(desc.get(LENGTH, len(hexvalue)))):
                     hexvalue = hexvalue[:length] + bytearray(
@@ -968,6 +1039,9 @@ class DeviceHexDataField:
             raise TypeError(
                 f"Value not supported for encoding to fieldtype {fieldtype!s}, parameter '{desc.get(NAME, '')}' was {type(value)}: {value!s}, with value options: {options!s}"
             )
+        # reverse the bytes in place if specified
+        if desc.get(REVERSED):
+            hexvalue.reverse()
         return hexvalue
 
 
@@ -995,6 +1069,8 @@ class DeviceHexData:
 
     hexbytes: bytearray | bytes | str = field(default_factory=bytearray)
     model: str = ""
+    mac_map: dict = field(default_factory=dict)
+    layer: int = 0
     length: int = 0
     msg_header: DeviceHexDataHeader = field(default_factory=DeviceHexDataHeader)
     msg_fields: dict[str, DeviceHexDataField] = field(default_factory=dict)
@@ -1003,6 +1079,8 @@ class DeviceHexData:
     def __post_init__(self) -> None:
         """Post init the dataclass to decode the bytes into fields."""
         idx = 10
+        if not isinstance(self.mac_map, dict):
+            self.mac_map = {}
         if isinstance(self.hexbytes, str):
             self.hexbytes = bytearray(bytes.fromhex(self.hexbytes.replace(":", "")))
         elif isinstance(self.hexbytes, bytes):
@@ -1016,7 +1094,16 @@ class DeviceHexData:
             while 9 <= idx < self.length - 1:
                 f = DeviceHexDataField(hexbytes=self.hexbytes[idx:])
                 if f.f_name:
-                    self.msg_fields[f.f_name.hex()] = f
+                    if (name := f.f_name.hex()) in self.msg_fields:
+                        # duplicated field name, increase embedded layer and convert field to list of fields
+                        fields = self.msg_fields[name]
+                        if not isinstance(fields, list):
+                            fields = [fields]
+                        fields.append(f)
+                        self.msg_fields[name] = fields
+                        self.layer = max(self.layer, len(fields) - 1)
+                    else:
+                        self.msg_fields[name] = f
                 idx += len(f)
         else:
             # update length and hexbytes if not initialized via hexbytes
@@ -1050,9 +1137,14 @@ class DeviceHexData:
         # init length and hexbytes
         self.length = len(self.msg_header)
         self.hexbytes = bytearray()
-        for f in (self.msg_fields or {}).values():
-            self.length += len(f)
-            self.hexbytes += bytes.fromhex(f.hex())
+        for idx in range(self.layer + 1):
+            for f in [
+                val[idx] if isinstance(val, list) else val
+                for val in (self.msg_fields or {}).values()
+                if idx == 0 or (isinstance(val, list) and len(val) > idx)
+            ]:
+                self.length += len(f)
+                self.hexbytes += bytes.fromhex(f.hex())
         # update message length in header including checksum byte
         if self.length:
             # Add checksum byte to length
@@ -1092,6 +1184,7 @@ class DeviceHexData:
                 fieldmap = self._get_fieldmap()
                 embedded_name = fieldmap.get(EMBEDDED)
                 embedded_json = {}
+                layer_json = {}
                 if cmd_list := fieldmap.get(COMMAND_LIST):
                     # extract the maps from all nested commands, they should not have duplicate field names
                     fieldmap = {
@@ -1100,15 +1193,31 @@ class DeviceHexData:
                         if key in cmd_list
                         for k, v in value.items()
                     }
-                for f in self.msg_fields.values():
-                    name = (
-                        (fld := fieldmap.get(f.f_name.hex()) or {}).get(NAME)
-                        or (fld.get(BYTES) or {})
-                        or ""
-                    )
-                    factor = fld.get(FACTOR) or None
-                    divider = fld.get(VALUE_DIVIDER) or None
-                    signed = fld.get(SIGNED)
+                # flatten and field lists for decoding
+                tag = ""
+                layer = 0
+                for f in [
+                    f
+                    for v in (self.msg_fields or {}).values()
+                    for f in (v if isinstance(v, list) else [v])
+                ]:
+                    if f.f_name.hex() == tag:
+                        # increase layer for repeated field names, e.g. embedded messages
+                        layer += 1
+                    else:
+                        layer = 0
+                        tag = f.f_name.hex()
+                        name = (
+                            (fld := fieldmap.get(tag) or {}).get(NAME)
+                            or (fld.get(BYTES) or {})
+                            or ""
+                        )
+                        factor = fld.get(FACTOR) or None
+                        divider = fld.get(VALUE_DIVIDER) or None
+                        signed = fld.get(SIGNED)
+                        hexstr = fld.get(HEX)
+                        reverse = fld.get(REVERSED)
+                        notype = fld.get(NOTYPE)
                     if (
                         isinstance(name, str)
                         and "timestamp" in str(name)
@@ -1116,20 +1225,51 @@ class DeviceHexData:
                         in [DeviceHexDataTypes.str.value, DeviceHexDataTypes.var.value]
                     ):
                         name = f"{name} ({convert_isotimestamp(convert_timestamp(f.f_value, ms=(f.f_type == DeviceHexDataTypes.str.value)) or 0)})"
-                    s += f"\n{f.decode().rstrip()}"
-                    if name:
-                        s += (
-                            f"{Color.CYAN} --> {name}{('' if factor is None else ' (' + FACTOR + ' ' + str(factor) + ')')}"
-                            f"{('' if divider is None else ' (' + VALUE_DIVIDER + ' ' + str(divider) + ')')}"
-                            f"{('' if signed is None else ' (' + SIGNED + ' ' + str(signed) + ')')}{Color.OFF}"
+                    fstr = f.decode(fld).rstrip()
+                    if layer:
+                        idx = fstr.index(" ")
+                        fstr = (
+                            fstr[0:idx]
+                            + Color.YELLOW
+                            + ":"
+                            + str(layer)
+                            + Color.OFF
+                            + fstr[idx + 1 :].removeprefix(" ")
                         )
+                    s += f"\n{fstr}"
+                    if name:
+                        attr = (
+                            ({FACTOR: factor} if factor is not None else {})
+                            | ({VALUE_DIVIDER: divider} if divider is not None else {})
+                            | ({SIGNED: str(signed)} if signed is not None else {})
+                            | ({HEX: str(hexstr)} if hexstr is not None else {})
+                            | ({REVERSED: str(reverse)} if reverse is not None else {})
+                            | ({NOTYPE: str(notype)} if notype is not None else {})
+                        )
+                        s += f"{Color.CYAN} --> {name}{'' if not attr else ' ' + str(attr).replace('{', '(').replace('}', ')').replace("'", '')}{Color.OFF}"
                         if embedded_name:
-                            if f.f_type == DeviceHexDataTypes.str.value:
-                                embedded_json[name] = f.f_value.decode(
-                                    errors="ignore"
-                                ).strip()
-                            elif f.f_type == DeviceHexDataTypes.bin.value:
-                                embedded_json[name] = f.f_value.hex()
+                            # embedded message field decoding, manipulate fields according description
+                            if layer not in layer_json:
+                                layer_json[layer] = {}
+                            # do in place update for appropriate layer json
+                            embedded_json = layer_json.get(layer)
+                            f_type = fld.get(TYPE, f.f_type)
+                            if f_value := f.extract_value(
+                                hexdata=f.f_value,
+                                fieldtype=f_type,
+                                fieldmap=fld,
+                            ).get(name):
+                                if isinstance(f_value, bytearray):
+                                    if hexstr or f_type == DeviceHexDataTypes.bin.value:
+                                        # convert bytes to hex string
+                                        embedded_json[name] = f_value.hex()
+                                    else:
+                                        # decode binary as string
+                                        embedded_json[name] = f_value.decode(
+                                            errors="ignore"
+                                        ).strip()
+                                else:
+                                    embedded_json[name] = f_value
                     elif f.json:
                         s += DeviceJsonData(
                             model=self.model,
@@ -1141,14 +1281,24 @@ class DeviceHexData:
                             embedded_json = f.json
                 # Check if embedded message and decode also the embedded message
                 if embedded_json:
-                    if isinstance(embedded_json, dict):
+                    if layer_json:
+                        # merge fields from layers
+                        embedded_json = [
+                            layer_json[0],
+                            *[layer_json[0] | i for i in list(layer_json.values())[1:]],
+                        ]
+                    elif isinstance(embedded_json, dict):
                         embedded_json = [embedded_json]
-                    for item in embedded_json:
-                        s += f"\n{Color.YELLOW}EMBEDDED MESSAGE DECODING FOR DEVICE: {Color.CYAN}{item.get('sn', '')}{Color.OFF}\n"
+                    for idx, item in enumerate(embedded_json, 1):
+                        s += f"\n{Color.YELLOW}EMBEDDED MESSAGE {idx} DECODING FOR DEVICE: {Color.CYAN}{item.get('sn', '')}{Color.OFF}\n"
                         s += DeviceHexData(
-                            model=item.get("type", ""), hexbytes=item.get(embedded_name)
+                            model=item.get("type", "")
+                            or self.mac_map.get(
+                                item.get("source_bt_mac", "").upper(), {}
+                            ).get("device_pn", ""),
+                            hexbytes=item.get(embedded_name, ""),
                         ).decode()
-                    s += f"\n{Color.YELLOW}END OF EMBEDDED MESSAGE{Color.OFF}"
+                    s += f"\n{Color.YELLOW}END OF EMBEDDED MESSAGE {idx}{Color.OFF}"
                 s += f"\n{80 * '-'}"
         else:
             s = ""
@@ -1158,23 +1308,72 @@ class DeviceHexData:
         """Return a dictionary representation of the class fields."""
         return asdict(self)
 
-    def values(self) -> dict:
-        """Return a dictionary with extracted values based on defined field mappings."""
+    def values(self, layer: int | None = None) -> dict:
+        """Return a dictionary with extracted values based on defined field mappings and specified layer."""
         values = {}
+        if not isinstance(layer, int):
+            layer = None
         fieldmap = self._get_fieldmap()
         # check for embedded message first
         if embedded_name := fieldmap.get(EMBEDDED):
             embedded_json = {}
-            # get metadata fields for embedded message
-            for f in self.msg_fields.values():
-                if name := fieldmap.get(f.f_name.hex(), {}).get(NAME):
-                    if f.f_type == DeviceHexDataTypes.str.value:
-                        embedded_json[name] = f.f_value.decode(errors="ignore").strip()
-                    elif f.f_type == DeviceHexDataTypes.bin.value:
-                        embedded_json[name] = f.f_value.hex()
+            layer_json = {}
+            # get metadata fields for specified layer of embedded message
+            tag = ""
+            lay = 0
+            for f in [
+                f
+                for v in (self.msg_fields or {}).values()
+                for f in (v if isinstance(v, list) else [v])
+            ]:
+                if f.f_name.hex() == tag:
+                    # increase layer for repeated field names, e.g. embedded messages
+                    lay += 1
+                else:
+                    lay = 0
+                    tag = f.f_name.hex()
+                    desc = fieldmap.get(tag, {})
+                if name := desc.get(NAME):
+                    f_type = desc.get(TYPE, f.f_type)
+                    if f_value := f.extract_value(
+                        hexdata=f.f_value,
+                        fieldtype=f_type,
+                        fieldmap=desc,
+                    ).get(name):
+                        if lay not in layer_json:
+                            layer_json[lay] = {}
+                        # do in place update for appropriate layer json
+                        embedded_json = layer_json.get(lay)
+                        if isinstance(f_value, bytearray):
+                            if desc.get(HEX) or f_type == DeviceHexDataTypes.bin.value:
+                                # convert bytes to hex string
+                                embedded_json[name] = f_value.hex()
+                            else:
+                                # decode binary as string
+                                embedded_json[name] = f_value.decode(
+                                    errors="ignore"
+                                ).strip()
+                        else:
+                            embedded_json[name] = f_value
                 elif f.f_type == DeviceHexDataTypes.json.value:
                     embedded_json = f.json
             if embedded_json:
+                if layer_json:
+                    # merge fields from layers for all or selected layer
+                    if layer:
+                        embedded_json = [
+                            layer_json[0] | i
+                            for i in list(layer_json.values())[layer : layer + 1]
+                        ]
+                    else:
+                        embedded_json = [layer_json[0]]
+                        if layer is None:
+                            embedded_json.extend(
+                                [
+                                    layer_json[0] | i
+                                    for i in list(layer_json.values())[1:]
+                                ]
+                            )
                 # save embedded messages as list to support multiple if necessary
                 if isinstance(embedded_json, dict):
                     embedded_json = [embedded_json]
@@ -1182,12 +1381,22 @@ class DeviceHexData:
                     {
                         "sn": str(sn),
                         "type": str(tp),
+                        "source_bt_mac": mac,
                         EMBEDDED: DeviceHexData(
                             model=str(tp), hexbytes=item.get(embedded_name)
                         ).values(),
                     }
                     for item in embedded_json
-                    if (sn := item.get("sn")) and (tp := item.get("type"))
+                    if (
+                        (
+                            mac_dev := self.mac_map.get(
+                                (mac := item.get("source_bt_mac", "").upper()), {}
+                            )
+                        )
+                        is not None
+                        and (sn := item.get("sn") or mac_dev.get("device_sn"))
+                        and (tp := item.get("type") or mac_dev.get("device_pn"))
+                    )
                 ]
         else:
             if cmd_list := fieldmap.get(COMMAND_LIST):
@@ -1200,10 +1409,20 @@ class DeviceHexData:
                 }
             for key, item in fieldmap.items():
                 if key in self.msg_fields:
-                    values.update(self.msg_fields[key].values(fieldmap=item))
+                    fld = self.msg_fields[key]
+                    if isinstance(fld, list):
+                        # default to last layer of field for backward compatability
+                        fld = (
+                            fld[layer]
+                            if (layer is not None and layer < len(fld))
+                            else fld[-1]
+                        )
+                    values.update(fld.values(fieldmap=item))
         return values
 
-    def update_field(self, datafield: DeviceHexDataField) -> None:
+    def update_field(
+        self, datafield: DeviceHexDataField, layer: int | None = 0
+    ) -> None:
         """Add or update the given field if header exists and ensure correct sequence of all fields."""
         if (
             self.msg_header
@@ -1211,7 +1430,37 @@ class DeviceHexData:
             and datafield.f_name
         ):
             self.msg_fields = self.msg_fields or {}
-            self.msg_fields.update({datafield.f_name.hex(): datafield})
+            if not isinstance(layer, int):
+                layer = 0
+            if (name := datafield.f_name.hex()) in self.msg_fields:
+                # existing field name
+                fields = self.msg_fields[name]
+                if not isinstance(fields, list) and layer in [1, None]:
+                    # ensure list since another item is added or updated
+                    fields = [fields]
+                if layer == 0:
+                    # replace field or create first field
+                    fields = (
+                        [datafield, *fields[1:]]
+                        if isinstance(fields, list)
+                        else datafield
+                    )
+                elif layer is None or layer == len(fields):
+                    # append and adjust max layer
+                    fields.append(datafield)
+                    self.layer = max(self.layer, len(fields) - 1)
+                elif layer < len(fields):
+                    fields[layer] = datafield
+                else:
+                    # invalid layer for appending update
+                    return
+                self.msg_fields[name] = fields
+            elif not layer:
+                # create first field
+                self.msg_fields[name] = datafield
+            else:
+                # invalid layer for appending update
+                return
             # sort fields
             fieldlist = list(self.msg_fields.keys())
             fieldlist.sort()
@@ -1251,19 +1500,25 @@ class DeviceHexData:
         self.update_field(datafield=datafield)
 
     def pop_field(
-        self, datafield: str | bytes | DeviceHexDataField
+        self, datafield: str | bytes | DeviceHexDataField, layer: int = 0
     ) -> DeviceHexDataField | None:
-        """Remove the given field name and return it, or return None if not found."""
+        """Remove the given field name in optional layer and return it, or return None if not found."""
         if isinstance(datafield, bytes):
             datafield = datafield.hex()
         elif isinstance(datafield, DeviceHexDataField):
             datafield = datafield.f_name.hex()
         else:
             datafield = str(datafield)
-        df = (self.msg_fields or {}).pop(datafield, None)
+        df = (self.msg_fields or {}).get(datafield)
+        if isinstance(df, list) and layer and layer < len(df):
+            # remove only selected layer from list
+            removed = df.pop(layer)
+            self.msg_fields[datafield] = df
+        else:
+            removed = (self.msg_fields or {}).pop(datafield, None)
         # update length and hexbytes
         self._update_hexbytes()
-        return df
+        return removed
 
 
 @dataclass(order=True, kw_only=True)
@@ -1346,7 +1601,9 @@ class DeviceJsonData:
             path = None
         # check if path exists to avoid new fields are added to defined json structure
         if not path or get_path_key(self.data, path) is None:
-            raise KeyError(f"Error updating DeviceJsonData due to invalid path identifier: {path}")
+            raise KeyError(
+                f"Error updating DeviceJsonData due to invalid path identifier: {path}"
+            )
         if not isinstance(desc, dict):
             desc = {}
         try:
@@ -1400,14 +1657,15 @@ class DeviceJsonData:
                     isinstance(fieldvalue, str)
                     and fieldvalue.replace("-", "", 1).replace(".", "", 1).isdigit()
                 ):
-                    fieldvalue = float(fieldvalue) if "." in fieldvalue else round(float(fieldvalue))
+                    fieldvalue = (
+                        float(fieldvalue)
+                        if "." in fieldvalue
+                        else round(float(fieldvalue))
+                    )
                 fieldvalue = round_by_factor(fieldvalue / divider, fieldvalue)
         # use dict and list as is or convert as described
         elif isinstance(value, dict | list):
-            if (
-                (converter := desc.get(STATE_CONVERTER))
-                and callable(converter)
-            ):
+            if (converter := desc.get(STATE_CONVERTER)) and callable(converter):
                 fieldvalue = converter(None, value, None)
             else:
                 fieldvalue = value

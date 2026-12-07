@@ -30,6 +30,15 @@ FACTOR: Final[str] = (
 SIGNED: Final[str] = (
     "signed"  # Boolean flag to indicate the value decoder to use given value decoding signing (required if different than default field type signing)
 )
+HEX: Final[str] = (
+    "hex"  # Boolean flag to indicate the value decoder to use given hex bytes as hex string
+)
+NOTYPE: Final[str] = (
+    "notype"  # Boolean flag to indicate the field does not use a value byte
+)
+REVERSED: Final[str] = (
+    "reversed"  # Boolean flag to indicate the value or string is in reversed order
+)
 BYTES: Final[str] = (
     "bytes"  # Key word to start nested data field break down description map for individual bytes or byte ranges
 )
@@ -2639,7 +2648,7 @@ CMD_PPS_USAGE_MODE_V2 = CMD_COMMON_V2 | {
 }
 
 CMD_TOU_PLAN_V2 = CMD_PPS_USAGE_MODE_V2 | {
-    # TOU plan for AS220, A1783, A1785, typically sent via cloud
+    # TOU plan for AS220, A1763, A1765, A1783, A1785, typically sent via cloud
     "a2": CMD_PPS_USAGE_MODE_V2["a2"]
     | {
         VALUE_DEFAULT: 1,  # 0=Standard, 1=Time-of-Use

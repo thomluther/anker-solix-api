@@ -47,7 +47,7 @@ from .mqttmap import SOLIXMQTTMAP
 from .mqtttypes import DeviceHexData
 
 _LOGGER: logging.Logger = logging.getLogger(__name__)
-VERSION: str = "3.9.2.0"
+VERSION: str = "3.9.3.0"
 
 
 class AnkerSolixApiExport:
@@ -623,7 +623,7 @@ class AnkerSolixApiExport:
             # loop through all found sites
             for site_id, site in self.api_power.sites.items():
                 self._logger.info("Exporting scene info...")
-                if site.get("system_type") == api.SolixDeviceType.HOME_BACKUP.value:
+                if site.get("site_type") == api.SolixDeviceType.HOME_BACKUP.value:
                     await self.query(
                         endpoint=API_ENDPOINTS["v2_scene_info"],
                         filename=f"{API_FILEPREFIXES['v2_scene_info']}_{self._randomize(site_id, 'site_id')}.json",
@@ -1218,7 +1218,9 @@ class AnkerSolixApiExport:
                     # query screensavers once for all supported models
                     if screensavers is None:
                         screensavers = True
-                        for model in ["A2345"]:  # TODO(THEMES): Add models which really support web themes, "A91B2" does not
+                        for model in [
+                            "A2345"
+                        ]:  # TODO(THEMES): Add models which really support web themes, "A91B2" does not
                             self._logger.info(
                                 "Exporting screensavers for model '%s'...", model
                             )
@@ -1380,9 +1382,7 @@ class AnkerSolixApiExport:
                     admin=admin,
                 )
                 await self.query(
-                    endpoint=API_CHARGING_ENDPOINTS[
-                        "get_site_device_disaster_status"
-                    ],
+                    endpoint=API_CHARGING_ENDPOINTS["get_site_device_disaster_status"],
                     filename=f"{API_FILEPREFIXES['charging_get_site_device_disaster_status']}_{self._randomize(site_id, 'site_id')}.json",
                     payload={
                         "identifier_id": site_id,
@@ -1510,7 +1510,7 @@ class AnkerSolixApiExport:
                 dev_type = device.get("type")
 
                 # run only for appropriate devices and site owner
-                if charging_endpoints and dev_type  in [
+                if charging_endpoints and dev_type in [
                     api.SolixDeviceType.POWERPANEL.value,
                     api.SolixDeviceType.HOME_BACKUP.value,
                     api.SolixDeviceType.COMBINER_BOX.value,
@@ -1605,7 +1605,9 @@ class AnkerSolixApiExport:
                         endpoint=API_CHARGING_ENDPOINTS["get_installation_inspection"],
                         filename=f"{API_FILEPREFIXES['charging_get_installation_inspection']}_{self._randomize(sn, '_sn')}.json",
                         # site_id + sn payload verified on A17B1 owner account
-                        payload={"siteId": site_id, "sn": sn} if site_id else {"sn": sn},
+                        payload={"siteId": site_id, "sn": sn}
+                        if site_id
+                        else {"sn": sn},
                         replace=[(site_id, "<site_id>"), (sn, "<deviceSn>")],
                         admin=admin,
                     )
@@ -2056,7 +2058,9 @@ class AnkerSolixApiExport:
                         "station_id",
                         "stationId",
                         "user_id",
+                        "owner_user_id",
                         "member_id",
+                        "group_id",
                         "vehicle_id",
                         "trace_id",
                         "bt_ble_",
@@ -2237,10 +2241,12 @@ class AnkerSolixApiExport:
                     # initialize randomized hex serrials
                     if self.randomized:
                         self._hexserials = {
-                            sn.encode().hex(): self._randomize(sn, "device_sn")
+                            serial.encode().hex(): self._randomize(serial, key)
                             .encode()
                             .hex()
-                            for sn in self.api_power.devices
+                            for dev in self.api_power.devices.values()
+                            for key, serial in dev.items()
+                            if key in ["device_sn", "bt_ble_mac", "wifi_mac"]
                         }
                     for dev in mqttdevices:
                         sn = dev.get("device_sn", "")
@@ -2268,7 +2274,7 @@ class AnkerSolixApiExport:
                                 ]
                             ]:
                                 request_devices.add(sn)
-                        await asyncio.sleep(.1)
+                        await asyncio.sleep(0.1)
                     # wait at least first minute for messages without trigger
                     await asyncio.sleep(70)
                     # Ensure MQTT client is still connected

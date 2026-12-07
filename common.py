@@ -162,19 +162,67 @@ def print_field_values(
     fields = []
     topics = None
     output = ""
-    for key, value in fieldmap.items():
-        if key != "topics":
-            # convert timestamps to readable data and time for printout
-            if "timestamp" in key and isinstance(value, int | float):
-                value = f"{value!s} ({convert_isotimestamp(value)})"
-            elif key.endswith("_settings"):
-                # print integer as bitmask
-                value = f"{value!s} ({value:08b})"
-            fields.append((key, value))
-        else:
-            topics = value
-        if len(fields) >= 2:
-            # print row
+    embedded = fieldmap.get("embedded") or []
+    for dev in embedded or [fieldmap]:
+        if embedded:
+            output += f"{Color.YELLOW}Embedded Message data:   {'-' * 55}{Color.OFF}\n"
+        e_dev = dev.get("embedded", {})
+        e_idx = 0
+        e_tab = False
+        for key, value in ((k, v) for d in [dev, e_dev] for k, v in d.items()):
+            if key == "embedded":
+                e_idx = len(e_dev)
+                if not (e_tab := len(fields) == 0):
+                    # fill up fields to print row
+                    fields.append(("", ""))
+            elif key != "topics":
+                # convert timestamps to readable data and time for printout
+                if "timestamp" in key and isinstance(value, int | float):
+                    value = f"{value!s} ({convert_isotimestamp(value)})"
+                elif key.endswith("_settings"):
+                    # print integer as bitmask
+                    value = f"{value!s} ({value:08b})"
+                fields.append((key, value))
+            else:
+                topics = value
+            if e_idx == 1 and len(fields) == 1:
+                fields.append(("", ""))
+            if len(fields) >= 2:
+                # print row
+                c1 = (
+                    Color.RED
+                    if (
+                        (fields[0][0]).endswith("?")
+                        or (fields[0][0]).startswith(("unknown_", "tbd_"))
+                    )
+                    else Color.CYAN
+                    if (fields[0][0]).endswith("_settings")
+                    else ""
+                )
+                c2 = (
+                    Color.RED
+                    if (
+                        (fields[1][0]).endswith("?")
+                        or (fields[1][0]).startswith(("unknown_", "tbd_"))
+                    )
+                    else Color.CYAN
+                    if (fields[1][0]).endswith("_settings")
+                    else ""
+                )
+                output += (
+                    f"{'':<{2 if e_tab else 0}}{c1}{fields[0][0]:<{col1}}{': ' if fields[0][0] else ''}{fields[0][1]!s:<{col2 - max(0, len(fields[0][0]) - col1)}}{Color.OFF} "
+                    f"{c2}{fields[1][0]:<{col3}}{': ' if fields[1][0] else ''}{fields[1][1]!s}{Color.OFF}\n"
+                )
+                fields.clear()
+                if e_idx > 0 and e_tab:
+                    e_idx -= 2
+            if embedded and len(fields) == 0:
+                if e_idx == len(e_dev):
+                    output += f"  {Color.CYAN}Embedded Device data:  {dev.get('sn', ''):-^55}{Color.OFF}\n"
+                    e_tab = True
+                elif e_idx <= 0:
+                    e_tab = False
+        if fields:
             c1 = (
                 Color.RED
                 if (
@@ -185,33 +233,9 @@ def print_field_values(
                 if (fields[0][0]).endswith("_settings")
                 else ""
             )
-            c2 = (
-                Color.RED
-                if (
-                    (fields[1][0]).endswith("?")
-                    or (fields[1][0]).startswith(("unknown_", "tbd_"))
-                )
-                else Color.CYAN
-                if (fields[1][0]).endswith("_settings")
-                else ""
-            )
-            output += (
-                f"{c1}{fields[0][0]:<{col1}}: {fields[0][1]!s:<{col2 - max(0, len(fields[0][0]) - col1)}}{Color.OFF} "
-                f"{c2}{fields[1][0]:<{col3}}: {fields[1][1]!s}{Color.OFF}\n"
-            )
-            fields.clear()
-    if fields:
-        c1 = (
-            Color.RED
-            if (
-                (fields[0][0]).endswith("?")
-                or (fields[0][0]).startswith(("unknown_", "tbd_"))
-            )
-            else Color.CYAN
-            if (fields[0][0]).endswith("_settings")
-            else ""
-        )
-        output += f"{c1}{fields[0][0]:<{col1}}: {fields[0][1]!s:<{col2}}{Color.OFF}\n"
+            output += f"{'':<{2 if e_tab else 0}}{c1}{fields[0][0]:<{col1}}{': ' if fields[0][0] else ''}{fields[0][1]!s:<{col2}}{Color.OFF}\n"
+            e_tab = False
+            e_idx = 0
     if topics and print_topics:
         output += f"{'Received Topics':<{col1}}: {topics!s}\n"
     output = output.rstrip("\n")

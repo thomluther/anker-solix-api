@@ -295,6 +295,8 @@ class AnkerSolixBaseApi:
         # create the mqtt_data field if not existing yet for supported devices
         for dev in [d for d in self.devices.values() if d.get("mqtt_supported")]:
             dev["mqtt_data"] = dev.get("mqtt_data") or {}
+        # Create a mapping with cached BT MACs to resolve device PN and SN
+        self.mqttsession.update_bt_map(device_map=self.devices)
         # update mqtt connection in account cache
         self._update_account()
         return self.mqttsession
@@ -463,57 +465,55 @@ class AnkerSolixBaseApi:
             # handle each device for embedded messages
             embedded = extracted_values.get(EMBEDDED) or []
             for device_data in embedded or [extracted_values]:
-                if embedded:
-                    if sn := device_data.get("sn"):
-                        # Note: If files with randomized SNs are used, embedded SNs are not randomized and cannot be mapped to Api cache SNs
-                        # Assign real SN to a random stand alone device that may match for test purposes
-                        if not session.is_connected() and sn not in self.devices:
-                            # try to find previous use of embedded sn
-                            pn = device_data.get("type", "")
-                            code = get_solix_product_code(sn)
-                            edev = (
-                                [
-                                    dev
-                                    for dev in self.devices.values()
-                                    if dev.get("embedded_sn") == sn
-                                ][0:1]
-                                or [""]
-                            )[0] or (
-                                [
-                                    dev
-                                    for dev in self.devices.values()
-                                    if not dev.get("embedded_sn")
-                                    and (
-                                        dev.get("device_code") == code
-                                        or dev.get("device_pn")[:5] == pn
-                                    )
-                                ][0:1]
-                                or [""]
-                            )[0]
-                            if edev:
-                                # switch the serials if mapped device was identified
-                                edev["embedded_sn"] = sn
-                                sn = edev.get("device_sn")
-                        # check if device is in api cache, otherwise create it and set same site id as sending device
-                        main_dev = self.devices.get(deviceSn, {})
-                        if sn not in self.devices:
-                            self._update_dev(
-                                {
-                                    "device_sn": sn,
-                                    "device_pn": (pn := device_data.get("type", "")),
-                                    "alias": (
-                                        (self.account.get("products") or {}).get(pn)
-                                        or {}
-                                    ).get("name")
-                                    or getattr(SolixDeviceNames, pn, ""),
-                                },
-                            )
-                        # Ensure to add/update site id to main device
+                if embedded and (sn := device_data.get("sn")) and sn != deviceSn:
+                    # Note: If files with randomized SNs are used, embedded SNs are not randomized and cannot be mapped to Api cache SNs
+                    # Assign real SN to a random stand alone device that may match for test purposes
+                    if not session.is_connected() and sn not in self.devices:
+                        # try to find previous use of embedded sn
+                        pn = device_data.get("type", "")
+                        code = get_solix_product_code(sn)
+                        edev = (
+                            [
+                                dev
+                                for dev in self.devices.values()
+                                if dev.get("embedded_sn") == sn
+                            ][0:1]
+                            or [""]
+                        )[0] or (
+                            [
+                                dev
+                                for dev in self.devices.values()
+                                if not dev.get("embedded_sn")
+                                and (
+                                    dev.get("device_code") == code
+                                    or dev.get("device_pn")[:5] == pn
+                                )
+                            ][0:1]
+                            or [""]
+                        )[0]
+                        if edev:
+                            # switch the serials if mapped device was identified
+                            edev["embedded_sn"] = sn
+                            sn = edev.get("device_sn")
+                    # check if device is in api cache, otherwise create it and set same site id as sending device
+                    main_dev = self.devices.get(deviceSn, {})
+                    if sn not in self.devices:
                         self._update_dev(
-                            {"device_sn": sn, "is_passive": True},
-                            siteId=main_dev.get("site_id"),
+                            {
+                                "device_sn": sn,
+                                "device_pn": (pn := device_data.get("type", "")),
+                                "alias": (
+                                    (self.account.get("products") or {}).get(pn) or {}
+                                ).get("name")
+                                or getattr(SolixDeviceNames, pn, ""),
+                            },
                         )
-                else:
+                    # Ensure to add/update site id to main device
+                    self._update_dev(
+                        {"device_sn": sn, "is_passive": True},
+                        siteId=main_dev.get("site_id"),
+                    )
+                elif EMBEDDED not in extracted_values:
                     sn = deviceSn
                 if sn:
                     new_values = self.update_device_mqtt(
@@ -605,7 +605,7 @@ class AnkerSolixBaseApi:
                                     )
                                     and (key.endswith(("_sn", "_pn", "_type")))
                                 )
-                                or (key.endswith("country_code"))
+                                or (key.endswith(("country_code", "_mac")))
                             )
                             and value is not None
                         ):
@@ -3085,7 +3085,8 @@ class AnkerSolixBaseApi:
                 if id_type == 1:
                     # cache under device_details
                     statusdata = (
-                        self.devices.get(identifier, {}).get("device_disaster_status") or {}
+                        self.devices.get(identifier, {}).get("device_disaster_status")
+                        or {}
                     )
                 else:
                     # cache under site_details
