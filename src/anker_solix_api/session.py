@@ -61,7 +61,7 @@ class AnkerSolixClientSession:
         email: str,
         password: str,
         countryId: str,
-        websession: ClientSession,
+        websession: ClientSession | None,
         logger: logging.Logger | None = None,
     ) -> None:
         """Initialize."""
@@ -78,7 +78,7 @@ class AnkerSolixClientSession:
             self._region = self._region or "eu"
         self._email: str = email
         self._password: str = password
-        self._session: ClientSession = websession
+        self._session: ClientSession | None = websession
         self._loggedIn: bool = False
         self._testdir: str = str(
             (Path(__file__).parent / ".." / "examples" / "example1").resolve()

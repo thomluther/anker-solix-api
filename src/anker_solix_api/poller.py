@@ -111,9 +111,10 @@ async def poll_sites(  # noqa: C901
             mysite: dict = api.sites.get(myid, {})
             siteInfo: dict = mysite.get("site_info", {})
             siteInfo.update(site)
+            power_site_type = int(siteInfo.get("power_site_type", -1))
             mysite.update({"type": SolixDeviceType.SYSTEM.value, "site_info": siteInfo})
             if hasattr(
-                SolixSiteType, item := "t_" + str(siteInfo.get("power_site_type") or "")
+                SolixSiteType, item := "t_" + str(power_site_type)
             ):
                 mysite["site_type"] = getattr(SolixSiteType, item)
             admin = (
@@ -186,12 +187,16 @@ async def poll_sites(  # noqa: C901
                     "Getting api %s scene info for site",
                     api.apisession.nickname,
                 )
-                scene = await api.get_scene_info(myid, fromFile=fromFile)
+                if power_site_type >= 15:
+                    scene = await api.get_v2_scene_info(myid, fromFile=fromFile)
+                else:
+                    scene = await api.get_scene_info(myid, fromFile=fromFile)
                 # Check if Solarbank 2 data is valid, default to true if field not found or no Solarbank in system
                 sb_info = scene.get("solarbank_info") or {}
                 data_valid = (
                     bool(sb_info.get("is_display_data", True))
                     or len(sb_info.get("solarbank_list") or []) == 0
+                    or power_site_type >= 15
                 )
                 # Work around: Try few requeries if SB data is invalid in scene info response
                 requeries = 0
@@ -1004,7 +1009,7 @@ async def poll_site_details(
                 )
                 await api.get_co2_ranking(siteId=site_id, fromFile=fromFile)
             # Fetch AI EMS runtime stats for sites supporting it
-            if site.get("power_site_type") in [12, 18]:
+            if site.get("power_site_type") in [12, 18, 19,20,21]:
                 api._logger.debug(
                     "Getting api %s AI EMS runtime",
                     api.apisession.nickname,
@@ -1281,11 +1286,13 @@ async def poll_device_details(  # noqa: C901
                             deviceSn=sn,
                             fromFile=fromFile,
                         )
-                        # Fetch SB3+ station details and add to site details, ensure Power Dock systems queried also
-                        # NOTE: SB2 systems may respond on stations parms, but do not full support their changes
-                        if (device.get("generation") or 0) > 2 or int(
-                            api.sites.get(site_id, {}).get("power_site_type", 0)
-                        ) > 11:
+                        # Fetch SB3 station details and add to site details, ensure Power Dock systems queried also
+                        # NOTE: SB2 systems may respond on stations parms, but do not fully support the station parm changes
+                        # NOTE: SB Gen 4 or Home Backup systems may respond with wrong values and should be excluded since they have other parms
+                        if (
+                            int(api.sites.get(site_id, {}).get("power_site_type", 0))
+                            == 13
+                        ):
                             api._logger.debug(
                                 "Getting api %s station details for device",
                                 api.apisession.nickname,
@@ -1293,6 +1300,20 @@ async def poll_device_details(  # noqa: C901
                             await api.get_device_parm(
                                 siteId=site_id,
                                 paramType=SolixParmType.SOLARBANK_STATION.value,
+                                deviceSn=sn,
+                                fromFile=fromFile,
+                            )
+                        elif (
+                            int(api.sites.get(site_id, {}).get("power_site_type", 0))
+                            >= 15
+                        ):
+                            api._logger.debug(
+                                "Getting api %s soc details for device",
+                                api.apisession.nickname,
+                            )
+                            await api.get_device_parm(
+                                siteId=site_id,
+                                paramType=SolixParmType.SOLARBANK_SOC.value,
                                 deviceSn=sn,
                                 fromFile=fromFile,
                             )
@@ -1338,6 +1359,37 @@ async def poll_device_details(  # noqa: C901
                     await api.get_device_parm(
                         siteId=site_id,
                         paramType=SolixParmType.SOLARBANK_2_SCHEDULE.value,
+                        deviceSn=sn,
+                        fromFile=fromFile,
+                    )
+            elif dev_type in ({SolixDeviceType.HOME_BACKUP.value} - exclude):
+                # Fetch Home Backup device parameters once per site
+                if (
+                    f"{site_id}_{SolixParmType.SOLARBANK_2_SCHEDULE.value}"
+                    not in queried_sites_parm
+                ):
+                    # add queried site ID and parm to skip same queries for other parallel devices in site
+                    queried_sites_parm.add(
+                        f"{site_id}_{SolixParmType.SOLARBANK_2_SCHEDULE.value}"
+                    )
+                    # Fetch schedule once and add to each device in site
+                    api._logger.debug(
+                        "Getting api %s schedule details for device",
+                        api.apisession.nickname,
+                    )
+                    await api.get_device_parm(
+                        siteId=site_id,
+                        paramType=SolixParmType.SOLARBANK_2_SCHEDULE.value,
+                        deviceSn=sn,
+                        fromFile=fromFile,
+                    )
+                    api._logger.debug(
+                        "Getting api %s soc details for device",
+                        api.apisession.nickname,
+                    )
+                    await api.get_device_parm(
+                        siteId=site_id,
+                        paramType=SolixParmType.SOLARBANK_SOC.value,
                         deviceSn=sn,
                         fromFile=fromFile,
                     )

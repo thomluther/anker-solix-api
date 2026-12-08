@@ -12,6 +12,8 @@ from .helpers import (
 )
 from .mqttcmdmap import (
     BYTES,
+    CMD_AC_ADAPTER_PROFILE,
+    CMD_AC_ADAPTER_SWITCH,
     CMD_AC_CHARGE_LIMIT,
     CMD_AC_DC_MODE,
     CMD_AC_FAST_CHARGE_SWITCH,
@@ -2407,16 +2409,11 @@ _A1790_0405 = {
     "e4": {
         # AC adapter field
         BYTES: {
-            "00": [
-                {
-                    NAME: "ac_adapter_switch",
-                    MASK: 0x01,
-                },
-                {
-                    NAME: "ac_adapter_plug_status",
-                    MASK: 0x02,
-                },
-            ],
+            "00": {
+                # 0	unplugged, 1 plugged & switch on: no input voltage, 2 plugged & switch on: voltage present (normal), 3 switch off
+                NAME: "ac_adapter_status",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
             "01": {
                 NAME: "ac_adapter_power",
                 TYPE: DeviceHexDataTypes.sile.value,
@@ -2426,19 +2423,19 @@ _A1790_0405 = {
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "05": {
-                NAME: "ac_adapter_120v_running_power",
+                NAME: "ac_adapter_120v_input_limit",  # charge + bypass
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "07": {
-                NAME: "ac_adapter_120v_input_limit_max",
+                NAME: "ac_adapter_120v_charge_limit",  # charge only
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "09": {
-                NAME: "ac_adapter_240v_running_power",
+                NAME: "ac_adapter_240v_input_limit",  # charge + bypass
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "11": {
-                NAME: "ac_adapter_240v_input_limit_max",
+                NAME: "ac_adapter_240v_charge_limit",  # charge only
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -2446,15 +2443,17 @@ _A1790_0405 = {
     "e5": {
         # AC adapter field
         BYTES: {
-            "00": {
+            "01": {
                 NAME: "ac_adapter_version?",
                 TYPE: DeviceHexDataTypes.sile.value,
             },
-            "02": {
+            "03": {
+                # SN goes 0 when adapter unplugged
                 NAME: "ac_adapter_sn",
                 TYPE: DeviceHexDataTypes.str.value,
             },
-            "19": {
+            "20": {
+                # PN remains visible once adapter bound to device and can be used as installation indicator
                 NAME: "ac_adapter_pn",
                 TYPE: DeviceHexDataTypes.str.value,
             },
@@ -7295,7 +7294,9 @@ SOLIXMQTTMAP: Final[dict] = {
         "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
         "0076": CMD_DC_12V_OUTPUT_MODE_INV,  # Normal (1), Smart (0)
         "0077": CMD_AC_OUTPUT_MODE_INV,  # Normal (1), Smart (0)
+        "0078": CMD_AC_ADAPTER_PROFILE,  # Requires A17D0 cable: Input and charge limits for 120V/240V
         "0079": CMD_PORT_MEMORY_SWITCH,  # Port Memory switch: Disabled (0) or Enabled (1)
+        "007a": CMD_AC_ADAPTER_SWITCH,  # Requires A17D0 cable: Disabled (0) or Enabled (1)
         # Interval: ~3-5 seconds, but only with realtime trigger
         "0405": _A1790_0405,
         # Interval: irregular, triggerd by wifi signal change?
@@ -7334,7 +7335,9 @@ SOLIXMQTTMAP: Final[dict] = {
         "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
         "0076": CMD_DC_12V_OUTPUT_MODE_INV,  # Normal (1), Smart (0)
         "0077": CMD_AC_OUTPUT_MODE_INV,  # Normal (1), Smart (0)
-        "0079": CMD_PORT_MEMORY_SWITCH,  # Enabled (1), Disabled (0)
+        "0078": CMD_AC_ADAPTER_PROFILE,  # Requires A17D0 cable: Input and charge limits for 120V/240V
+        "0079": CMD_PORT_MEMORY_SWITCH,  # Port Memory switch: Disabled (0) or Enabled (1)
+        "007a": CMD_AC_ADAPTER_SWITCH,  # Requires A17D0 cable: Disabled (0) or Enabled (1)
         # Interval: ~3-5 seconds, but only with realtime trigger
         "0405": _A1790_0405,
         # Interval: irregular, triggerd by wifi signal change?

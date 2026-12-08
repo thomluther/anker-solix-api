@@ -124,6 +124,8 @@ class SolixMqttCommands:
     ac_output_timeout_seconds: str = "ac_output_timeout_seconds"
     ac_output_timeout_minutes: str = "ac_output_timeout_minutes"
     ac_output_timer: str = "ac_output_timer"
+    ac_adapter_profile: str = "ac_adapter_profile"
+    ac_adapter_switch: str = "ac_adapter_switch"
     dc_output_switch: str = "dc_output_switch"
     dc_12v_output_mode_select: str = "dc_12v_output_mode_select"
     dc_output_timeout_seconds: str = "dc_output_timeout_seconds"
@@ -676,6 +678,59 @@ CMD_OUTAGE_ALERT_SWITCH_V2 = CMD_COMMON_V2 | {
     | {
         NAME: "set_outage_alert_switch",  # Off (0), On (1)
         STATE_NAME: "outage_alert_switch",
+    },
+}
+
+CMD_AC_ADAPTER_PROFILE = CMD_COMMON | {
+    # Command: PPS AC adapter profile (240V bypass cable A17D0 for F3800)
+    # All four fields are always sent together by the app upon any change
+    # Device input ceilings in app: 3000 W (120V), 6000 W (240V).
+    COMMAND_NAME: SolixMqttCommands.ac_adapter_profile,
+    "a2": {
+        NAME: "set_ac_adapter_120v_input_limit",
+        TYPE: DeviceHexDataTypes.sile.value,
+        STATE_NAME: "ac_adapter_120v_input_limit",
+        VALUE_STATE: "ac_adapter_120v_input_limit",
+        VALUE_MIN: 0,
+        VALUE_MAX: 3000,
+        VALUE_STEP: 100,
+    },
+    "a3": {
+        NAME: "set_ac_adapter_120v_charge_limit",
+        TYPE: DeviceHexDataTypes.sile.value,
+        STATE_NAME: "ac_adapter_120v_charge_limit",
+        VALUE_STATE: "ac_adapter_120v_charge_limit",
+        VALUE_MIN: 0,
+        VALUE_MAX: 3000,
+        VALUE_STEP: 100,
+    },
+    "a4": {
+        NAME: "set_ac_adapter_240v_input_limit",
+        TYPE: DeviceHexDataTypes.sile.value,
+        STATE_NAME: "ac_adapter_240v_input_limit",
+        VALUE_STATE: "ac_adapter_240v_input_limit",
+        VALUE_MIN: 0,
+        VALUE_MAX: 6000,
+        VALUE_STEP: 100,
+    },
+    "a5": {
+        NAME: "set_ac_adapter_240v_charge_limit",
+        TYPE: DeviceHexDataTypes.sile.value,
+        STATE_NAME: "ac_adapter_240v_charge_limit",
+        VALUE_STATE: "ac_adapter_240v_charge_limit",
+        VALUE_MIN: 0,
+        VALUE_MAX: 6000,
+        VALUE_STEP: 100,
+    },
+}
+
+CMD_AC_ADAPTER_SWITCH = CMD_COMMON | {
+    # Command: PPS AC adapter switch setting (240V bypass cable A17D0 for F3800)
+    COMMAND_NAME: SolixMqttCommands.ac_adapter_switch,
+    "a2": CMD_SWITCH["a2"]
+    | {
+        NAME: "set_ac_adapter_switch",  # Disable (0) | Enable (1)
+        STATE_NAME: "ac_adapter_switch",
     },
 }
 

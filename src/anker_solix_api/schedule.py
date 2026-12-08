@@ -233,7 +233,7 @@ async def get_device_parm(
     {"param_data": {"switch": 0}}
     Example data for provided site_id with param_type 26:
     {"param_data": {"third_part_pv_setting": 1, "show_third_party_pv_panel": 1}}
-    Example data for provided site_id with param_type 27: SB4
+    Example data for provided site_id with param_type 27: SB4 and Home Backup
     {"param_data": {"backup_reserve": 10, "charge_upper_limit": 100, "backup_reserve_switch": 0, "discharge_lower_limit": 10, "soc_calibration_enable": 1}"
     Example data for provided site_id with param_type 28:
     {"param_data": {"feeder_0w": 0, "feed_times": null, "feed_switch": 0, "cached_power": 0, "feed_upper_limit": 4294967295}}
@@ -281,13 +281,14 @@ async def get_device_parm(
         # For testing purpose only, use test schedule to update dependent fields in device cache
         paramData = testSchedule
         data = {}
-    # get all solarbanks that may share same schedule or are managed by a station
+    # get all system devices that may share same schedule or are managed by a station
     dev_serials = {
         sn
         for sn, sb in self.devices.items()
         if sb.get("site_id") == siteId
         and (
-            sb.get("type") == SolixDeviceType.SOLARBANK_PPS.value
+            sb.get("type")
+            in [SolixDeviceType.SOLARBANK_PPS.value, SolixDeviceType.HOME_BACKUP.value]
             or (
                 sb.get("type") == SolixDeviceType.SOLARBANK.value
                 and (sb.get("generation") or 0) >= 2
@@ -325,7 +326,10 @@ async def get_device_parm(
                     "schedule": paramData,
                 }
             )
-    elif paramType == SolixParmType.SOLARBANK_STATION.value:
+    elif paramType in [
+        SolixParmType.SOLARBANK_STATION.value,
+        SolixParmType.SOLARBANK_SOC.value,
+    ]:
         # make station updates if parm data is received
         if paramData:
             # get existing station SN for reuse
@@ -340,66 +344,65 @@ async def get_device_parm(
             dev_serials.discard(station_sn)
             # copy schedule to physical station device if not existing yet
             schedule = self.devices.get(station_sn, {}).get("schedule")
-            # extract legacy SOC limit selection
-            soc_list = paramData.get("soc_list") or []
-            power_cutoff = -1
-            for setting in soc_list:
-                if (
-                    int(setting.get("is_selected", 0)) > 0
-                    and int(setting.get("soc", 0)) > 0
-                ):
-                    power_cutoff = int(setting.get("soc"))
-                    break
+            if paramType == SolixParmType.SOLARBANK_STATION.value:
+                # extract legacy SOC limit selection
+                soc_list = paramData.get("soc_list") or []
+                power_cutoff = -1
+                for setting in soc_list:
+                    if (
+                        int(setting.get("is_selected", 0)) > 0
+                        and int(setting.get("soc", 0)) > 0
+                    ):
+                        power_cutoff = int(setting.get("soc"))
+                        break
             for sn in dev_serials:
                 if station_sn and not schedule:
                     schedule = self.devices.get(sn, {}).get("schedule")
-                self._update_dev(
-                    {
-                        "device_sn": sn,
-                        # station_sn indicates whether logical station is used by site, it will be set to the combiner_box SN if physically available
-                        "station_sn": station_sn,
-                        "allow_grid_export": not bool(paramData.get("switch_0w", None)),
-                        "grid_export_limit": str(
-                            paramData.get("feed-in_power_limit", "")
-                        ),
-                        "charge_upper_limit": str(
-                            paramData.get("charge_upper_limit", "")
-                        ),
-                        "discharge_lower_limit": str(
-                            paramData.get("discharge_lower_limit", "")
-                        ),
-                        "backup_reserve": str(paramData.get("backup_reserve", "")),
-                        "backup_reserve_switch": bool(
-                            paramData.get("backup_reserve_switch", "")
-                        ),
-                        "power_cutoff_data": soc_list,
-                    }
-                    | ({"power_cutoff": power_cutoff} if power_cutoff >= 0 else {})
-                )
+                # generate device parameters to update cache depending on type parm
+                dev_parms = {
+                    "device_sn": sn,
+                    # station_sn indicates whether logical station is used by site, it will be set to the combiner_box SN if physically available
+                    "station_sn": station_sn,
+                    "charge_upper_limit": str(
+                        paramData.get("charge_upper_limit", "")
+                    ),
+                    "discharge_lower_limit": str(
+                        paramData.get("discharge_lower_limit", "")
+                    ),
+                    "backup_reserve": str(paramData.get("backup_reserve", "")),
+                    "backup_reserve_switch": bool(
+                        paramData.get("backup_reserve_switch", "")
+                    ),
+                }
+                if paramType == SolixParmType.SOLARBANK_SOC.value:
+                    dev_parms.update({
+                            "soc_calibration_enable": paramData.get(
+                                "soc_calibration_enable"
+                            )
+                    })
+                if paramType == SolixParmType.SOLARBANK_STATION.value:
+                    dev_parms.update(
+                        {
+                            "allow_grid_export": not bool(
+                                paramData.get("switch_0w", None)
+                            ),
+                            "grid_export_limit": str(
+                                paramData.get("feed-in_power_limit", "")
+                            ),
+                            "power_cutoff_data": soc_list,
+                        }
+                        | (
+                            {"power_cutoff": power_cutoff}
+                            if power_cutoff >= 0
+                            else {}
+                        )
+                    )
+                self._update_dev(dev_parms)
             # update physical station device if in use (this cannot be done by power_limit query in site details poller if update triggered by param change)
             if station_sn in self.devices:
-                station = {"device_sn": station_sn}
-                station["schedule"] = schedule
-                station["allow_grid_export"] = not bool(
-                    paramData.get("switch_0w", None)
-                )
-                station["grid_export_limit"] = str(
-                    paramData.get("feed-in_power_limit", "")
-                )
-                station["charge_upper_limit"] = str(
-                    paramData.get("charge_upper_limit", "")
-                )
-                station["discharge_lower_limit"] = str(
-                    paramData.get("discharge_lower_limit", "")
-                )
-                station["backup_reserve"] = str(paramData.get("backup_reserve", ""))
-                station["backup_reserve_switch"] = bool(
-                    paramData.get("backup_reserve_switch", "")
-                )
-                station["power_cutoff_data"] = soc_list
-                if power_cutoff >= 0:
-                    station["power_cutoff"] = power_cutoff
-                self._update_dev(station)
+                dev_parms["device_sn"] = station_sn
+                dev_parms["schedule"] = schedule
+                self._update_dev(dev_parms)
     return data
 
 
@@ -444,6 +447,9 @@ async def set_device_parm(
 
     Example data for provided site_id with param_type "19" for power limit parameters:
     {"param_data":"{\"power_limit":{\"limit\":4800,\"limit_real\":4800}}"}
+
+    Example data for provided site_id with param_type "27" for SOC parameters:
+    {"param_data":"{\"backup_reserve\":10,\"charge_upper_limit\":100,\"backup_reserve_switch\":0,\"discharge_lower_limit\":10,\"soc_calibration_enable\":1}\"}
     """
 
     data = {
@@ -481,6 +487,20 @@ async def set_device_parm(
                 "backup_reserve",
                 "backup_reserve_switch",
                 "cmd_type",
+            ]:
+                if (setting := paramData.get(key)) is not None:
+                    filedata[key] = setting
+        elif paramType == SolixParmType.SOLARBANK_SOC.value:
+            # get old settings from cache and modify for file as required
+            filedata = ((self.sites.get(siteId) or {}).get("site_details") or {}).get(
+                "station_settings"
+            ) or {}
+            for key in [
+                "discharge_lower_limit",
+                "charge_upper_limit",
+                "backup_reserve",
+                "backup_reserve_switch",
+                "soc_calibration_enable",
             ]:
                 if (setting := paramData.get(key)) is not None:
                     filedata[key] = setting
@@ -550,6 +570,7 @@ async def set_device_parm(
     elif paramType in [
         SolixParmType.SOLARBANK_SCHEDULE.value,
         SolixParmType.SOLARBANK_2_SCHEDULE.value,
+        SolixParmType.SOLARBANK_SOC.value,
     ]:
         # distinguish which schedule to query for updates
         if paramType == SolixParmType.SOLARBANK_SCHEDULE.value:
@@ -558,7 +579,7 @@ async def set_device_parm(
                 siteId=siteId, deviceSn=deviceSn, fromFile=toFile
             )
         else:
-            # Other solarbank models
+            # Normal get query with same type
             respdata = await self.get_device_parm(
                 siteId=siteId, paramType=paramType, deviceSn=deviceSn, fromFile=toFile
             )

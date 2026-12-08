@@ -623,20 +623,20 @@ class AnkerSolixApiExport:
             # loop through all found sites
             for site_id, site in self.api_power.sites.items():
                 self._logger.info("Exporting scene info...")
-                if site.get("site_type") == api.SolixDeviceType.HOME_BACKUP.value:
+                # Allways try to query V2 for newer site types, works as member but may fail on older or unsupported types
+                if site.get("power_site_type", 15) >= 15:
                     await self.query(
                         endpoint=API_ENDPOINTS["v2_scene_info"],
                         filename=f"{API_FILEPREFIXES['v2_scene_info']}_{self._randomize(site_id, 'site_id')}.json",
                         payload={"site_id": site_id},
                         replace=[(site_id, "<site_id>")],
                     )
-                else:
-                    await self.query(
-                        endpoint=API_ENDPOINTS["scene_info"],
-                        filename=f"{API_FILEPREFIXES['scene_info']}_{self._randomize(site_id, 'site_id')}.json",
-                        payload={"site_id": site_id},
-                        replace=[(site_id, "<site_id>")],
-                    )
+                await self.query(
+                    endpoint=API_ENDPOINTS["scene_info"],
+                    filename=f"{API_FILEPREFIXES['scene_info']}_{self._randomize(site_id, 'site_id')}.json",
+                    payload={"site_id": site_id},
+                    replace=[(site_id, "<site_id>")],
+                )
                 self._logger.info("Exporting CO2 ranking...")
                 await self.query(
                     endpoint=API_ENDPOINTS["get_co2_ranking"],
@@ -2247,6 +2247,14 @@ class AnkerSolixApiExport:
                             for dev in self.api_power.devices.values()
                             for key, serial in dev.items()
                             if key in ["device_sn", "bt_ble_mac", "wifi_mac"]
+                        } | {
+                            serial.encode().hex(): self._randomize(serial, key)
+                            .encode()
+                            .hex()
+                            for dev in self.api_power.devices.values()
+                            for bms in dev.get("bms_list", [])
+                            for key, serial in bms.items()
+                            if key in ["device_sn", "bms_sn"]
                         }
                     for dev in mqttdevices:
                         sn = dev.get("device_sn", "")

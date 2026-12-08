@@ -601,7 +601,7 @@ class AnkerSolixBaseApi:
                                 ]
                                 or (
                                     key.startswith(
-                                        ("device_", "exp_", "pps_", "charger_")
+                                        ("device_", "exp_", "pps_", "charger_", "ac_adapter_")
                                     )
                                     and (key.endswith(("_sn", "_pn", "_type")))
                                 )

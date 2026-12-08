@@ -1374,7 +1374,7 @@ class SolixSiteType:
         SolixDeviceType.HOME_BACKUP.value
     )  # Main E10 A17E1 & A17X7US Smart Meter for US market
     t_16 = (
-        SolixDeviceType.POWERBANK.value
+        SolixDeviceType.CHARGER.value
     )  # Main A1903 Charging base for power banks & 4 each A110A, A110B, A110G, A1341
     t_17 = (
         SolixDeviceType.HOME_BACKUP.value
@@ -1902,6 +1902,16 @@ class SolixBatteryStatus(StrEnum):
     charging = "1"
     discharging = "2"
     sleep = "3"
+    unknown = "unknown"
+
+
+class SolixPpsAcAdapterStatus(StrEnum):
+    """Str Enumeration for Anker Solix PPS AC Adapter status."""
+
+    unplugged = "0"
+    no_voltage = "1"
+    enabled = "2"
+    disabled = "3"
     unknown = "unknown"
 
 
