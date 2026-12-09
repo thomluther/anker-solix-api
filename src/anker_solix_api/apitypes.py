@@ -120,6 +120,7 @@ API_ENDPOINTS: Final[dict] = {
     "get_device_parm": "power_service/v1/site/get_site_device_param",  # Get settings of a device for the provided site id and param type (e.g. Schedules), types [1 2 3 4 5 6 7 12 13 16 18 19 20 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37]
     "set_device_parm": "power_service/v1/site/set_site_device_param",  # Apply provided settings to a device for the provided site id and param type (e.g. Schedules),
     "energy_analysis": "power_service/v1/site/energy_analysis",  # Fetch energy data for given time frames
+    "v2_energy_analysis": "power_service/v2/site/platform_energy_analysis", # Fetch energy data for V2 systems, device_types ["solarbank", "home_usage", "other_load", "grid", "pps"]
     "home_load_chart": "power_service/v1/site/get_home_load_chart",  # Fetch data as displayed in home load chart for schedule adjustments for given site_id and optional device SN (empty if solarbank not connected)
     "wifi_list": "power_service/v1/site/get_wifi_info_list",  # List of available networks for provided site id
     "get_site_price": "power_service/v1/site/get_site_price",  # List defined power price and CO2 for given site, works only for site owner account
@@ -366,7 +367,7 @@ API_HES_SVC_ENDPOINTS: Final[dict] = {
     'power_service/v1/app/set_oil_consumption_reminder_plan'
     'power_service/v1/app/set_maintain_parts_ignore_reminders'
 
-related to power V2: 14 + 2 used => 16 total
+related to power V2: 14 + 3 used => 17 total
     'power_service/v2/app/get_custom_branch_icon' # get list of branch icons and url
     'power_service/v2/app/get_hardware_relation'# shows empty list, {"sn_list": [deviceSn]}
     'power_service/v2/platform_get_pn_region_code'# {"product_code": "AE103"})) SB4 => {"product_code": "AE103","region_codes": [{"country_code": "DE","states": [{"state_code": "DE","grid_code": 3,"grid_code_name": "VDE-AR-N 4105"}]},...]}
@@ -581,6 +582,11 @@ API_FILEPREFIXES: Final[dict] = {
     "energy_pps": "energy_pps",
     "energy_ev_charger": "energy_ev_charger",
     "energy_device": "energy_device",
+    "v2_energy_solarbank": "v2_energy_solarbank",
+    "v2_energy_home_usage": "v2_energy_home_usage",
+    "v2_energy_grid": "v2_energy_grid",
+    "v2_energy_pps": "v2_energy_pps",
+    "v2_energy_other_load": "v2_energy_other_load",
     "solar_info": "solar_info",
     "compatible_process": "compatible_process",
     "get_cutoff": "power_cutoff",
@@ -1550,7 +1556,7 @@ class SolarbankDeviceMetrics:
         "charge_upper_limit",
         "discharge_lower_limit",
     }
-    # SOLIX Solarbank 2 E1600 AC, witho 2 MPPT channel and AC socket
+    # SOLIX Solarbank 2 E1600 AC, without 2 MPPT channel and AC socket
     A17C2: ClassVar[set[str]] = {
         "sub_package_num",
         "solar_power_1",
@@ -1621,6 +1627,7 @@ class SolarbankDeviceMetrics:
         "discharge_lower_limit",
         "backup_reserve",
         "backup_reserve_switch",
+        "bat_temperature",
     }
     # SOLIX Solarbank Max AC
     A17E2: ClassVar[set[str]] = {
@@ -1638,6 +1645,7 @@ class SolarbankDeviceMetrics:
         "discharge_lower_limit",
         "backup_reserve",
         "backup_reserve_switch",
+        "bat_temperature",
     }
     # SOLIX Solarbank Max, with 3 high voltage MPPT channel and AC socket
     AE111: ClassVar[set[str]] = {
@@ -1658,6 +1666,7 @@ class SolarbankDeviceMetrics:
         "discharge_lower_limit",
         "backup_reserve",
         "backup_reserve_switch",
+        "bat_temperature",
     }
     # SOLIX Solarbank PPS F3000, with 2 MPPT channels
     A1782: ClassVar[set[str]] = {
@@ -1670,8 +1679,31 @@ class SolarbankDeviceMetrics:
         "pv_power_limit",
         "ac_input_limit",
     }
+    # SOLIX E10 Home Backup Controller, with 2 MPPT channel
+    A17E1: ClassVar[set[str]] = {
+        "sub_package_num",
+        "solar_power_1",
+        "solar_power_2",
+        "ac_power",
+        "to_home_load",
+        "pei_heating_power",
+        "grid_to_battery_power",
+        "other_input_power",  # This is AC input for charging typically
+        "charge_upper_limit",
+        "discharge_lower_limit",
+        "backup_reserve",
+        "backup_reserve_switch",
+        "bat_temperature",
+    }
     # SOLIX Solarbank Power Dock centralized controls
     AE100: ClassVar[set[str]] = {
+        "charge_upper_limit",
+        "discharge_lower_limit",
+        "backup_reserve",
+        "backup_reserve_switch",
+    }
+    # SOLIX Home Backup power dock centralized controls
+    AX170: ClassVar[set[str]] = {
         "charge_upper_limit",
         "discharge_lower_limit",
         "backup_reserve",

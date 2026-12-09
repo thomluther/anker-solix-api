@@ -91,7 +91,7 @@ class AnkerSolixMqttSession:
         if not isinstance(device_map, dict):
             device_map = {}
         self.bt_map = {
-            mac: {
+            mac.replace(":",""): {
                 key: item
                 for key, item in dev.items()
                 if key in ["device_sn", "device_pn"]

@@ -348,6 +348,9 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                             "img_url",
                             "currency",
                             "ip_region",
+                            "branch_conf_soc",
+                            "other_load_power",
+                            "ats_load_power",
                         ]
                         and value
                     ):
@@ -405,7 +408,7 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                                         )
                                     }
                                 )
-                    elif key == "battery_power" and value:
+                    elif key in ["battery_power", "bat_soc"] and value:
                         # This is a percentage value for the battery state of charge, not power
                         calc_capacity |= device.get("battery_soc") != str(value)
                         device["battery_soc"] = str(value)
@@ -427,11 +430,12 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                             "micro_inverter_low_power_limit",
                             "grid_to_battery_power",
                             "pei_heating_power",
+                            "bat_temperature",
                         ]
                     ):
                         if (
-                            value != ""
-                            and value is not None
+                            value is not None
+                            and str(value)
                             and key
                             in getattr(
                                 SolarbankDeviceMetrics,
@@ -490,6 +494,25 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                         # This key is only used as trigger for customization to recalculate modified capacity dependent values
                         device[key] = value
                         cap_change = True
+                    elif key == "pv_list" and value:
+                        # convert PV list into consistent mapping as used for other devices
+                        names = device.get("pv_name") or {}
+                        for idx, pv in enumerate(value, 1):
+                            device[f"solar_power_{idx}"] = str(pv.get("pv_power", ""))
+                            names[f"pv{idx}_name"] = str(pv.get("pv_name", ""))
+                        device["pv_name"] = names
+                    elif key == "bms_list" and value:
+                        # convert bms list into mapping for proper merge of MQTT data
+                        expansions = device.get("expansions") or {}
+                        for idx, bms in enumerate(value, 1):
+                            expansions[bms.get("bms_sn", "")] = bms | {"index": idx}
+                        device["expansions"] = expansions
+                    elif key == "branch_list" and value:
+                        # convert branch list into mapping for proper merge of MQTT data
+                        circuits = device.get("circuits") or {}
+                        for branch in value:
+                            circuits[branch.get("id", "")] = branch
+                        device["circuits"] = circuits
                     # solarbank info shows the load preset per device, which is identical to device parallel_home_load for 2 solarbanks, or current homeload for single solarbank
                     elif key in ["set_load_power", "parallel_home_load"] and value:
                         # Value may include unit, remove unit to have content consistent
@@ -1177,14 +1200,13 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                                 ),
                             }
                         )
-                    elif (
-                        key
-                        in [
-                            "photovoltaic_to_grid_power",
-                            "grid_to_home_power",
-                        ]
-                        and value
-                    ):
+                    elif key in [
+                        "photovoltaic_to_grid_power",
+                        "grid_to_home_power",
+                        "meter_phase",
+                        "meter_l1_power",
+                        "meter_l2_power",
+                    ] and (value or value == 0):
                         device[key] = str(value)
 
                     # smartplug specific keys

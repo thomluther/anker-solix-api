@@ -883,7 +883,54 @@ class AnkerSolixApiExport:
                         },
                         replace=[(site_id, "<site_id>")],
                     )
-                # exporting more energy stats depending on system type
+                # exporting various energy stats for V2 power sites
+                if site.get("power_site_type", 15) >= 15:
+                    for stat_type in [
+                        "solarbank",
+                        "home_usage",
+                        "other_load",
+                        "grid",
+                        "pps",
+                    ]:
+                        self._logger.info(
+                            "Exporting site v2 energy data for %s...",
+                            stat_type.upper(),
+                        )
+                        # Day Totals
+                        await self.query(
+                            endpoint=API_ENDPOINTS["v2_energy_analysis"],
+                            filename=f"{API_FILEPREFIXES['v2_energy_' + stat_type]}_{self._randomize(site_id, 'site_id')}.json",
+                            payload={
+                                "site_id": site_id,
+                                "type": "week",
+                                "device_type": stat_type,
+                                "start_time": (
+                                    datetime.today().astimezone() - timedelta(days=1)
+                                ).strftime("%Y-%m-%d"),
+                                "end_time": datetime.today()
+                                .astimezone()
+                                .strftime("%Y-%m-%d"),
+                            },
+                            replace=[(site_id, "<site_id>")],
+                        )
+                        # Intraday
+                        await self.query(
+                            endpoint=API_ENDPOINTS["v2_energy_analysis"],
+                            filename=f"{API_FILEPREFIXES['v2_energy_' + stat_type]}_today_{self._randomize(site_id, 'site_id')}.json",
+                            payload={
+                                "site_id": site_id,
+                                "type": "day",
+                                "device_type": stat_type,
+                                "start_time": datetime.today()
+                                .astimezone()
+                                .strftime("%Y-%m-%d"),
+                                "end_time": datetime.today()
+                                .astimezone()
+                                .strftime("%Y-%m-%d"),
+                            },
+                            replace=[(site_id, "<site_id>")],
+                        )
+
                 # export device related data only for multi device systems
                 devs = [
                     key
@@ -1978,7 +2025,7 @@ class AnkerSolixApiExport:
                             string.ascii_uppercase + string.digits, k=len(val)
                         )
                     )
-            elif ("bt_ble_" in key and key != "bt_ble_id") or "_mac" in key:
+            elif ("bt_ble_" in key) or "_mac" in key: #  and key != "bt_ble_id"
                 # Handle values with and without ':'
                 temp = val.replace(":", "")
                 randomstr = self._randomdata.get(
@@ -2241,7 +2288,9 @@ class AnkerSolixApiExport:
                     # initialize randomized hex serrials
                     if self.randomized:
                         self._hexserials = {
-                            serial.encode().hex(): self._randomize(serial, key)
+                            serial.replace(":", "").encode().hex(): self._randomize(
+                                serial.replace(":", ""), key
+                            )
                             .encode()
                             .hex()
                             for dev in self.api_power.devices.values()
@@ -2252,7 +2301,7 @@ class AnkerSolixApiExport:
                             .encode()
                             .hex()
                             for dev in self.api_power.devices.values()
-                            for bms in dev.get("bms_list", [])
+                            for bms in dev.get("expansions", {}).values()
                             for key, serial in bms.items()
                             if key in ["device_sn", "bms_sn"]
                         }

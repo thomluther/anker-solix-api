@@ -2198,25 +2198,25 @@ class AnkerSolixApiMonitor:
                         f"{'AC Adapt. SN':<{col1}}: {m1 and (c or cm)}{m1 or '----------------':<{col2}}{co} "
                         f"{'AC Adapt. PN':<{col3}}: {m2 and (c or cm)}{m2 or '-----'}{co}"
                     )
-                m1 = cm and mqtt.get("ac_adapter_switch", "")
-                m3 = cm and str(mqtt.get("ac_adapter_status", ""))
-                m2 = cm and str(mqtt.get("ac_adapter_power", ""))
-                m4 = cm and str(mqtt.get("ac_adapter_voltage", ""))
-                if str(m1) or m2 or m3 or m4:
-                    CONSOLE.info(
-                        f"{'Adpt. Sw/Status':<{col1}}: {str(m1) and (c or cm)}{get_enum_name(SolixSwitchMode, m1, str(m1) or '---').upper():>3}{co} / "
-                        f"{(get_enum_name(SolixPpsAcAdapterStatus, m3, 'Unknown').replace('_', ' ').title() + ' (' + str(m3) + ')'):<{col2 - 6}}{co} "
-                        f"{'Adpt. Pwr/Volt':<{col3}}: {m2 and (c or cm)}{m2 or '----':>4} W {co} / {m4 and (c or cm)}{round(float(m4)) if m4 else '---':>3} V{co}"
-                    )
-                m1 = cm and str(mqtt.get("ac_adapter_120v_input_limit", ""))
-                m3 = cm and str(mqtt.get("ac_adapter_240v_input_limit", ""))
-                m2 = cm and str(mqtt.get("ac_adapter_120v_charge_limit", ""))
-                m4 = cm and str(mqtt.get("ac_adapter_240v_charge_limit", ""))
-                if str(m1) or m2 or m3 or m4:
-                    CONSOLE.info(
-                        f"{'Input 120/240V':<{col1}}: {m1 and (c or cm)}{m1 or '----':>4} W{co} / {m3 and (c or cm)}{m3 or '----':>4} {'W':<{col2 - 14}}{co} "
-                        f"{'Charge 120/240V':<{col3}}: {m2 and (c or cm)}{m2 or '----':>4} W{co} / {m4 and (c or cm)}{m4 or '----':>4} W{co}"
-                    )
+                    m1 = cm and mqtt.get("ac_adapter_switch", "")
+                    m3 = cm and str(mqtt.get("ac_adapter_status", ""))
+                    m2 = cm and str(mqtt.get("ac_adapter_power", ""))
+                    m4 = cm and str(mqtt.get("ac_adapter_voltage", ""))
+                    if str(m1) or m2 or m3 or m4:
+                        CONSOLE.info(
+                            f"{'Adpt. Sw/Status':<{col1}}: {str(m1) and (c or cm)}{get_enum_name(SolixSwitchMode, m1, str(m1) or '---').upper():>3}{co} / "
+                            f"{m3 and (c or cm)}{(get_enum_name(SolixPpsAcAdapterStatus, m3, 'Unknown').replace('_', ' ').title() + ' (' + str(m3) + ')'):<{col2 - 6}}{co} "
+                            f"{'Adpt. Pwr/Volt':<{col3}}: {m2 and (c or cm)}{m2 or '----':>4} W {co} / {m4 and (c or cm)}{round(float(m4)) if m4 else '---':>3} V{co}"
+                        )
+                    m1 = cm and str(mqtt.get("ac_adapter_120v_input_limit", ""))
+                    m3 = cm and str(mqtt.get("ac_adapter_240v_input_limit", ""))
+                    m2 = cm and str(mqtt.get("ac_adapter_120v_charge_limit", ""))
+                    m4 = cm and str(mqtt.get("ac_adapter_240v_charge_limit", ""))
+                    if str(m1) or m2 or m3 or m4:
+                        CONSOLE.info(
+                            f"{'Input 120/240V':<{col1}}: {m1 and (c or cm)}{m1 or '----':>4} W{co} / {m3 and (c or cm)}{m3 or '----':>4} {'W':<{col2 - 14}}{co} "
+                            f"{'Charge 120/240V':<{col3}}: {m2 and (c or cm)}{m2 or '----':>4} W{co} / {m4 and (c or cm)}{m4 or '----':>4} W{co}"
+                        )
                 m1 = cm and mqtt.get("port_memory_switch", "")
                 m2 = cm and mqtt.get("energy_saving_switch", "")
                 if str(m1) or str(m2):

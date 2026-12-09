@@ -2366,7 +2366,7 @@ _A1790_0405 = {
     "b0": {NAME: "pv_2_power"},
     "b1": {NAME: "bat_charge_power"},  # Total charging (AC + Solar)
     "b2": {NAME: "output_power_total"},  # Combined AC DC output power
-    "b4": {NAME: "bat_discharge_power?"},
+    "b4": {NAME: "bat_discharge_power"},
     "b5": {NAME: "sw_version"},  # Main firmware version
     "ba": {NAME: "sw_expansion"},  # Expansion firmware version
     "bb": {NAME: "sw_controller"},

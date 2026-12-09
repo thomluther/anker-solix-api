@@ -687,6 +687,7 @@ class AnkerSolixBaseApi:
                                 "power_l1",
                                 "power_l2",
                                 "power_l3",
+                                "ac_adapter_power",
                                 "max_evcharge_current",
                                 "solar_evcharge_min_current",
                                 "light_brightness",

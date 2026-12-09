@@ -3,7 +3,7 @@
 
 from ast import literal_eval
 import contextlib
-import datetime
+import datetime as dt
 import getpass
 import json
 import logging
@@ -292,14 +292,14 @@ def print_schedule(schedule: dict) -> None:
             for sea in rate_plan:
                 unit = sea.get("unit") or "-"
                 m_start = (
-                    datetime.datetime.now()
+                    dt.datetime.now()
                     .date()
                     .replace(
                         day=1, month=(sea.get("sea") or {}).get("start_month") or 1
                     )
                 )
                 m_end = (
-                    datetime.datetime.now()
+                    dt.datetime.now()
                     .date()
                     .replace(day=1, month=(sea.get("sea") or {}).get("end_month") or 1)
                 )
@@ -307,7 +307,7 @@ def print_schedule(schedule: dict) -> None:
                 weekday = sea.get("weekday") or []
                 weekend = sea.get("weekend") or []
                 today = (
-                    datetime.datetime.now()
+                    dt.datetime.now()
                     .astimezone()
                     .replace(hour=0, minute=0, second=0, microsecond=0)
                 )
@@ -335,14 +335,14 @@ def print_schedule(schedule: dict) -> None:
                             if isinstance(tariff, int) and 0 < tariff <= len(tariffs)
                             else "------"
                         )
-                        start = today + datetime.timedelta(
+                        start = today + dt.timedelta(
                             hours=weekday[idx].get("start_time") or 0
                         )
                         end = weekday[idx].get("end_time") or 24
                         end = today + (
-                            datetime.timedelta(hours=end)
+                            dt.timedelta(hours=end)
                             if end < 24
-                            else datetime.timedelta(days=1)
+                            else dt.timedelta(days=1)
                         )
                         row = f"{start.strftime('%H:%M'):<{t5}} {end.strftime('%H:%M'):<{t5}} {tariff:<{t6}} {float(price):<.02f} {unit:<{t2}}"
                     else:
@@ -364,14 +364,14 @@ def print_schedule(schedule: dict) -> None:
                             if isinstance(tariff, int) and 0 < tariff <= len(tariffs)
                             else "------"
                         )
-                        start = today + datetime.timedelta(
+                        start = today + dt.timedelta(
                             hours=weekend[idx].get("start_time") or 0
                         )
                         end = weekend[idx].get("end_time") or 24
                         end = today + (
-                            datetime.timedelta(hours=end)
+                            dt.timedelta(hours=end)
                             if end < 24
-                            else datetime.timedelta(days=1)
+                            else dt.timedelta(days=1)
                         )
                         row = (
                             row

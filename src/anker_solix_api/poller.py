@@ -19,6 +19,7 @@ from .apitypes import (
     SolixPriceProvider,
     SolixSiteType,
 )
+from .errors import AnkerSolixError
 from .hesapi import AnkerSolixHesApi
 from .powerpanel import AnkerSolixPowerpanelApi
 
@@ -113,9 +114,7 @@ async def poll_sites(  # noqa: C901
             siteInfo.update(site)
             power_site_type = int(siteInfo.get("power_site_type", -1))
             mysite.update({"type": SolixDeviceType.SYSTEM.value, "site_info": siteInfo})
-            if hasattr(
-                SolixSiteType, item := "t_" + str(power_site_type)
-            ):
+            if hasattr(SolixSiteType, item := "t_" + str(power_site_type)):
                 mysite["site_type"] = getattr(SolixSiteType, item)
             admin = (
                 siteInfo.get("ms_type", 0) in [0, 1]
@@ -187,9 +186,12 @@ async def poll_sites(  # noqa: C901
                     "Getting api %s scene info for site",
                     api.apisession.nickname,
                 )
+                scene = None
                 if power_site_type >= 15:
-                    scene = await api.get_v2_scene_info(myid, fromFile=fromFile)
-                else:
+                    # avoid errors on sites that do not support the new query
+                    with contextlib.suppress(AnkerSolixError):
+                        scene = await api.get_v2_scene_info(myid, fromFile=fromFile)
+                if scene is None:
                     scene = await api.get_scene_info(myid, fromFile=fromFile)
                 # Check if Solarbank 2 data is valid, default to true if field not found or no Solarbank in system
                 sb_info = scene.get("solarbank_info") or {}
@@ -746,6 +748,43 @@ async def poll_sites(  # noqa: C901
                     # make sure to write back any changes to the solarbank info in sites dict
                     new_sites[myid] = mysite
 
+                # Extract and merge home backup data if no artefacts (existing device in list)
+                if hb_info := mysite.get("home_backup_system_info") or {}:
+                    for sb in hb_info.get("solarbank_list") or []:
+                        # modify only a copy of the device dict to prevent changing the scene info dict
+                        sb = dict(sb).copy()
+                        # work around for device_name which is actually the device_alias in scene info
+                        if "device_name" in sb:
+                            sb["alias_name"] = sb.pop("device_name")
+                        # Add branch list to power dock device
+                        if sb.get("device_pn") == "AX170":
+                            branch_info = mysite.get("branch_info") or {}
+                            sb["branch_list"] = branch_info.get("branch_list") or []
+                            sb["branch_conf_soc"] = branch_info.get("branch_conf_soc")
+                            sb["other_load_power"] = branch_info.get("other_load_power")
+                            sb["ats_load_power"] = branch_info.get("ats_load_power")
+                        if sn := api._update_dev(
+                            sb,
+                            siteId=myid,
+                            isAdmin=admin,
+                        ):
+                            api._site_devices.add(sn)
+
+                # Extract and merge Generator data if no artefacts (existing device in list)
+                if diesel_info := mysite.get("diesel_info") or {}:
+                    for diesel in diesel_info.get("diesel_list") or []:
+                        # modify only a copy of the device dict to prevent changing the scene info dict
+                        diesel = dict(diesel).copy()
+                        # work around for device_name which is actually the device_alias in scene info
+                        if "device_name" in diesel:
+                            diesel["alias_name"] = diesel.pop("device_name")
+                        if sn := api._update_dev(
+                            diesel,
+                            siteId=myid,
+                            isAdmin=admin,
+                        ):
+                            api._site_devices.add(sn)
+
                 site_details = mysite.get("site_details") or {}
                 if not (cb_info := mysite.get("combiner_box_info") or {}) and (
                     station_sn := site_details.get("station_sn")
@@ -1009,7 +1048,7 @@ async def poll_site_details(
                 )
                 await api.get_co2_ranking(siteId=site_id, fromFile=fromFile)
             # Fetch AI EMS runtime stats for sites supporting it
-            if site.get("power_site_type") in [12, 18, 19,20,21]:
+            if site.get("power_site_type") in [12, 18, 19, 20, 21]:
                 api._logger.debug(
                     "Getting api %s AI EMS runtime",
                     api.apisession.nickname,
