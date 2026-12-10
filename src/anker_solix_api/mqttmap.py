@@ -7967,10 +7967,11 @@ SOLIXMQTTMAP: Final[dict] = {
             # Interval: ~5 seconds, but only with realtime trigger
             TOPIC: "param_info",
             "a2": {NAME: "device_sn"},
-            "a8": {NAME: "grid_to_home_power?"},
-            "a9": {NAME: "pv_to_grid_power?"},
-            "aa": {NAME: "grid_export_energy", FACTOR: 0.001},
-            "ab": {NAME: "grid_import_energy", FACTOR: 0.001},
+            "a6": {NAME: "sw_version", "values": 4},
+            "a8": {NAME: "grid_to_home_power"},
+            "a9": {NAME: "pv_to_grid_power"},
+            "aa": {NAME: "grid_import_energy", FACTOR: 0.01},
+            "ab": {NAME: "grid_export_energy", FACTOR: 0.01},
         },
         "0427": {
             # Interval: ~300 seconds
