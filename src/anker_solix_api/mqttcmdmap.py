@@ -238,6 +238,7 @@ class SolixMqttCommands:
     ac_light_mode_select: str = "ac_light_mode_select"
     ac_frequency_select: str = "ac_frequency_select"
     battery_only_switch: str = "battery_only_switch"
+    backup_reserve: str = "backup_reserve"
     outage_alert_switch: str = "outage_alert_switch"
     circuit_priority: str = "circuit_priority"
     backup_charge_plan: str = "backup_charge_plan"
@@ -796,6 +797,24 @@ CMD_SOC_LIMITS_V2 = CMD_COMMON_V2 | {
         STATE_NAME: "power_cutoff",
         VALUE_OPTIONS: [1, 5, 10, 15, 20],
         VALUE_STATE: "power_cutoff",
+    },
+}
+
+CMD_BACKUP_RESERVE_V2 = CMD_COMMON_V2 | {
+    # Command: PPS backup reserve level and switch (app "Backup Reserve" setting;
+    # the app always writes both fields together, msgtype 0103 on S5000/AS510)
+    COMMAND_NAME: SolixMqttCommands.backup_reserve,
+    "ad": {
+        NAME: "set_backup_reserve_percent",  # reserve level in %, device default 20
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "backup_reserve_percent",
+        VALUE_MIN: 1,
+        VALUE_MAX: 100,
+    },
+    "ae": CMD_SWITCH["a2"]
+    | {
+        NAME: "set_backup_reserve_switch",  # Disabled (0) or Enabled (1)
+        STATE_NAME: "backup_reserve_switch",  # mirrors a4 byte 31 bit0
     },
 }
 
