@@ -91,7 +91,6 @@ FEATURES = {
     SolixMqttCommands.backup_charge_storm_guard: MODELS,
     SolixMqttCommands.backup_charge_plan: MODELS,
     SolixMqttCommands.backup_charge_timestamps: MODELS,
-    SolixMqttCommands.backup_reserve: MODELS,
     SolixMqttCommands.display_theme: MODELS,
     SolixMqttCommands.clock_mode_select: MODELS,
     SolixMqttCommands.display_brightness_select: MODELS,
@@ -402,42 +401,6 @@ class SolixMqttDevicePps(SolixMqttDevice):
                 return None
             resp.update(result)
         return resp or None
-
-    async def set_backup_reserve(
-        self,
-        enabled: bool,
-        percent: int | None = None,
-        toFile: bool = False,
-    ) -> dict | None:
-        """Set the PPS backup reserve level and enable switch (app "Backup Reserve" setting).
-
-        The device always receives level and switch together; if percent is omitted, the
-        currently reported level is kept (device default 20 %).
-
-        Args:
-            enabled: True to enable backup reserve, False to disable
-            percent: Optional reserve level in % (1-100)
-            toFile: If True, save mock response (for testing compatibility)
-
-        Returns:
-            dict: Mocked state if successful, None otherwise
-
-        Example:
-            await mydevice.set_backup_reserve(enabled=True, percent=30)
-
-        """
-        if percent is None:
-            percent = int(
-                self.get_status(fromFile=toFile).get("backup_reserve_percent") or 20
-            )
-        return await self.run_command(
-            cmd=SolixMqttCommands.backup_reserve,
-            parm_map={
-                "set_backup_reserve_switch": int(enabled),
-                "set_backup_reserve_percent": percent,
-            },
-            toFile=toFile,
-        )
 
     async def set_ac_output(
         self,
