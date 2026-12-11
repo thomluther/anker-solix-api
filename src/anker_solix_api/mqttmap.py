@@ -4,6 +4,7 @@ from typing import Final
 
 from .apitypes import DeviceHexDataTypes
 from .helpers import (
+    convert_as510_tou_schedule,
     convert_circuit_setup,
     convert_port_protocols,
     convert_pps_custom_schedule,
@@ -7338,7 +7339,9 @@ SOLIXMQTTMAP: Final[dict] = {
             # year boundary is split into two blocks (Oct-May -> Oct-Dec + Jan-May), so a
             # 2-season plan can carry 3 blocks. Slot order is (start,end,tariff) with the
             # count in its own field, unlike the AS220 convert_pps_tou_schedule
-            # (type,start,end, count embedded), so the schedule tags stay raw bin.
+            # (type,start,end, count embedded); each schedule is reordered to that layout
+            # and decoded via convert_as510_tou_schedule into the canonical ranges dict, so
+            # it matches how every other model exposes tou_mode_schedule.
             # Confirmed across three plans.
             "a2": {
                 NAME: "tou_usage_mode",
@@ -7369,6 +7372,7 @@ SOLIXMQTTMAP: Final[dict] = {
             "a6": {
                 NAME: "tou_season1_weekday_schedule",
                 TYPE: DeviceHexDataTypes.bin.value,
+                STATE_CONVERTER: convert_as510_tou_schedule,
             },
             "a7": {
                 NAME: "tou_season1_weekend_slot_count",
@@ -7377,6 +7381,7 @@ SOLIXMQTTMAP: Final[dict] = {
             "a8": {
                 NAME: "tou_season1_weekend_schedule",
                 TYPE: DeviceHexDataTypes.bin.value,
+                STATE_CONVERTER: convert_as510_tou_schedule,
             },
             "a9": {
                 NAME: "tou_season2_months",
@@ -7399,6 +7404,7 @@ SOLIXMQTTMAP: Final[dict] = {
             "ab": {
                 NAME: "tou_season2_weekday_schedule",
                 TYPE: DeviceHexDataTypes.bin.value,
+                STATE_CONVERTER: convert_as510_tou_schedule,
             },
             "ac": {
                 NAME: "tou_season2_weekend_slot_count",
@@ -7407,6 +7413,7 @@ SOLIXMQTTMAP: Final[dict] = {
             "ad": {
                 NAME: "tou_season2_weekend_schedule",
                 TYPE: DeviceHexDataTypes.bin.value,
+                STATE_CONVERTER: convert_as510_tou_schedule,
             },
             "ae": {
                 NAME: "tou_season3_months",
@@ -7429,6 +7436,7 @@ SOLIXMQTTMAP: Final[dict] = {
             "b0": {
                 NAME: "tou_season3_weekday_schedule",
                 TYPE: DeviceHexDataTypes.bin.value,
+                STATE_CONVERTER: convert_as510_tou_schedule,
             },
             "b1": {
                 NAME: "tou_season3_weekend_slot_count",
@@ -7437,6 +7445,7 @@ SOLIXMQTTMAP: Final[dict] = {
             "b2": {
                 NAME: "tou_season3_weekend_schedule",
                 TYPE: DeviceHexDataTypes.bin.value,
+                STATE_CONVERTER: convert_as510_tou_schedule,
             },
         },
         "0093": {

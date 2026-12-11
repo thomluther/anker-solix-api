@@ -689,6 +689,28 @@ def convert_pps_tou_schedule(
     return None
 
 
+def convert_as510_tou_schedule(
+    value: bytes | bytearray | None,
+    state: dict | None = None,
+    cache: dict | None = None,
+) -> dict | None:
+    """Decode an AS510 (S5000) 005e TOU schedule slot into the canonical ranges dict.
+
+    The S5000 packs each schedule slot as (start_hr, end_hr, tariff) with the slot
+    count in a separate field, whereas convert_pps_tou_schedule expects the count as
+    byte 0 and each slot as (tariff, start_hr, end_hr). Reorder to that layout (count
+    derived from the field length) and delegate, so the S5000 surfaces the same
+    {ranges:[{start_time,end_time,type}]} structure every other model uses.
+    """
+    if not value or len(value) % 3:
+        return None
+    slots = bytearray([len(value) // 3])
+    for k in range(0, len(value), 3):
+        start, end, tariff = value[k : k + 3]
+        slots.extend((tariff, start, end))
+    return convert_pps_tou_schedule(slots)
+
+
 def convert_pps_output_schedule(
     value: bytes | bytearray | dict, min_slots: int = 0, max_slots: int = 5
 ) -> bytearray | dict | None:
