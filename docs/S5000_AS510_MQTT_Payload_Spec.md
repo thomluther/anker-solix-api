@@ -139,19 +139,28 @@ Message types defined for `AS510` in `SOLIXMQTTMAP` and their commands:
 | `0101`  | `ac_output_switch`, `ac_output_timer`, `ac_charge_limit`, `ac_fast_charge_switch`, `ac_output_timeout_minutes`                                                                                |
 | `0103`  | `display_switch`, `display_mode_select`, `display_timeout_seconds`, `temp_unit_switch`, `device_timeout_minutes`, `port_memory_switch`, `soc_limits`, `backup_reserve`, `outage_alert_switch` |
 
-Commands that the PPS device class exposes but that are **absent from the AS510
-map**, so the library refuses them before publishing (`Command not supported: …`):
+Commands that the PPS device class exposes through `FEATURES` but that are **absent from
+the AS510 map**, so the library refuses them before publishing (`Command not supported: …`):
 `light_switch`, `light_mode_select`, `dc_output_switch`, `dc_12v_output_mode_select`,
 `dc_output_timeout_seconds`, `energy_saving_switch`, `ac_adapter_profile`,
-`ac_adapter_switch`, `device_max_load`, `ac_output_mode_select`. The S5000 app exposes
-the USB/PV tiles as read-only, consistent with this.
+`ac_adapter_switch`, `device_max_load`, `ac_output_mode_select`,
+`ac_output_timeout_seconds`, `battery_only_switch`, `clock_mode_select`,
+`clock_display_schedule`, `display_brightness_select`, `night_brightness_select`,
+`display_language_select`, `display_theme`, `theme_request`. The S5000 app exposes the
+USB/PV tiles as read-only, consistent with this; `set_display_theme` is reachable as a
+method but is refused for this model for the same reason.
 
 The `005e` group (`backup_charge_storm_guard`, `backup_charge_plan`,
 `backup_charge_timestamps`) and the `0090` group (`pps_usage_mode`, `backup_soc`) are
 deliberately **not mapped** for `AS510` either: the firmware answers `005e` with ack
 status `0x04` (payload wrong) and never answers `0090` at all, so the library refuses
-these commands locally instead of publishing a frame the device discards. The frames
-documented for them below were composed with the `AS220` payload shapes.
+these commands locally instead of publishing a frame the device discards —
+`run_command("pps_usage_mode", …)`, `run_command("backup_soc", …)` and
+`set_backup_charge_plan(…)` publish nothing and return `None`. `set_backup_charge` is not
+one of them: upstream aliases it to `ac_fast_charge_switch`
+(`SolixMqttCommands.ac_fast_charge_switch`, `mqtt_pps.py`), so on this model it publishes
+the `0101 a7` fast-charge frame. The frames documented for the refused groups below were
+composed with the `AS220` payload shapes.
 
 Live status of every mapped command (all values restored afterwards):
 
@@ -184,10 +193,10 @@ Live status of every mapped command (all values restored afterwards):
 
 ### Verification sweep
 
-Every mapped command was published by the library in one batch (20:36:29–20:36:38), then
-each value was read back in the Anker app after the device had reported upstream, then
-everything was restored in a second batch (20:40:13–20:40:25) and re-read. 34 write
-frames: 33 acked `0x00`, one answered `0x01` and still applied.
+Every mapped command was published by the library in one batch (20:36:28–20:36:36, one
+retry at 20:36:57), then each value was read back in the Anker app after the device had
+reported upstream, then everything was restored in a second batch (20:40:14–20:40:21) and
+re-read. 34 write frames: 33 acked `0x00`, one answered `0x01` and still applied.
 
 | Command                     | Value sent → restored        | Ack                   | App readout that confirmed it                                                   |
 | --------------------------- | ---------------------------- | --------------------- | ------------------------------------------------------------------------------- |
@@ -320,7 +329,7 @@ await device.run_command(cmd="ac_output_timeout_minutes", value=60)
 | Command                   | Field      | Encoding          | Valid values                                                    |
 | ------------------------- | ---------- | ----------------- | --------------------------------------------------------------- |
 | `display_switch`          | `a2`       | `02 01 <u8>`      | 0 / 1                                                           |
-| `display_mode_select`     | `a3`       | `02 01 <u8>`      | 0 off, 1 low, 2 medium, 3 high                                  |
+| `display_mode_select`     | `a3`       | `02 01 <u8>`      | 1 low, 2 medium, 3 high (no off state in this map)              |
 | `display_timeout_seconds` | `a4`       | `03 02 <u16 LE>`  | seconds                                                         |
 | `temp_unit_switch`        | `a5`       | `02 01 <u8>`      | 0 °C, 1 °F                                                      |
 | `device_timeout_minutes`  | `a6`       | `03 02 <u16 LE>`  | minutes                                                         |
@@ -362,8 +371,8 @@ await device.run_command(cmd="outage_alert_switch", value=1)
 
 `soc_limits` always publishes **both** `aa` and `ab`, filling the untouched limit from
 cached state, so two back-to-back single-limit writes race: at 20:36:33 the library sent
-`aa 01 5a` (90) `ab 01 01` (1, stale), then one second later `aa 01 50` (80, stale)
-`ab 01 05` (5), silently reverting max SOC to 80. Set both limits in one call —
+`aa 02 01 5a` (90) `ab 02 01 01` (1, stale), then one second later `aa 02 01 50` (80,
+stale) `ab 02 01 05` (5), silently reverting max SOC to 80. Set both limits in one call —
 `parm_map={"set_max_soc": 80, "set_min_soc": 1}` → `aa020150 ab020101` in a single frame
 (verified 20:40:19).
 
@@ -547,19 +556,20 @@ byte 2-3 start minutes     u16 LE
 byte 4-5 end minutes       u16 LE
 ```
 
-Custom-mode schedule (`0093 a2`, telemetry `0421 dd`) follows the AS220 grouping
-documented in `mqttmap.py` (groups → weekdays mask → slots of
-`load_type`/`start`/`end`); only the empty payload was exercised on AS510, because
-custom mode is not selectable on this device.
+Custom-mode schedule (`0093 a2`) follows the AS220 grouping documented in `mqttmap.py`
+(groups → weekdays mask → slots of `load_type`/`start`/`end`); only the empty payload was
+exercised on AS510, because custom mode is not selectable on this device. The write is
+acked but never mirrored back: tag `dd` appears in no captured `0421`/`0900` frame, so
+`pps_custom_schedule` has no telemetry state at all.
 
 ## Telemetry frames
 
-| Msgtype                    | Cadence                                                | Content                                         |
-| -------------------------- | ------------------------------------------------------ | ----------------------------------------------- |
-| `0421`                     | ~3 s while a realtime window is open, otherwise slower | live status (see tag table)                     |
-| `0900`                     | reply to `0100`                                        | full status, same tags as `0421`, 438 B         |
-| `0502`                     | exactly every 300 s, unprompted                        | energy statistics (section below), **unmapped** |
-| `0857 0893 0901 0903 085e` | after a command                                        | acks, status byte                               |
+| Msgtype                              | Cadence                                                | Content                                         |
+| ------------------------------------ | ------------------------------------------------------ | ----------------------------------------------- |
+| `0421`                               | ~3 s while a realtime window is open, otherwise slower | live status (see tag table)                     |
+| `0900`                               | reply to `0100`                                        | full status, same tags as `0421`, 438 B         |
+| `0502`                               | exactly every 300 s, unprompted                        | energy statistics (section below), **unmapped** |
+| `0857 0893 0901 0903 085e 0913 0915` | after a command                                        | acks, status byte                               |
 
 Tags seen on the wire in `0421` / `0900`:
 
@@ -569,20 +579,20 @@ Tags seen on the wire in `0421` / `0900`:
 | `a3` | 14    | `working_status`, `ac_input_limit_max`, `wifi_signal`, `mtu_size`, `silent_charge_power`                                                                                                                                                                                                                                                                                                                   |
 | `a4` | 34    | `ac_output_timer_seconds`, `ac_input_limit`, `ac_frequency`, `device_timeout_minutes`, `display_timeout_seconds`, `display_mode`, `temp_unit_fahrenheit`, `ac_fast_charge_switch`, `display_switch`, `port_memory_switch`, `max_soc`, `min_soc`, `country_code`, `ac_output_timeout_minutes`, `backup_reserve_percent`; byte 31 as two masks: `backup_reserve_switch` (0x01), `outage_alert_switch` (0x02) |
 | `a5` | 8     | `temperature`, `battery_status`, `battery_soc`, `battery_soh`                                                                                                                                                                                                                                                                                                                                              |
-| `a6` | 14    | `output_power_total`, `ac_input_power_total`, `dc_input_power_total`, `remaining_time_hours`, `main_battery_soc`, `ac_input_status`, `input_power_total`                                                                                                                                                                                                                                                   |
+| `a6` | 14    | `output_power_total`, `ac_input_power_total`, `dc_input_power_total?`, `remaining_time_hours`, `main_battery_soc`, `ac_input_status`, `input_power_total`                                                                                                                                                                                                                                                  |
 | `a7` | 12    | `ac_output_power_switch`, `ac_output_power`, `ac_input_plug_status`, `ac_input_power`, `ac_output_timer_remaining_seconds`; byte 6 is `1` only while AC output is on; u16 @1 and @4 mirror `ac_output_power` / `ac_input_power` (r = 1.000)                                                                                                                                                                |
 | `a8` | 4     | `dc_input_plug_status?`, `dc_input_power?` — inherited from the Solarix maps, never non-zero here                                                                                                                                                                                                                                                                                                          |
-| `aa` | 4     | `usb_status`, `usb_power` — status `0` idle / `1` delivering, power `0` or 19-68 W from the USB tiles at 0 W (separate 5 W phantom draw)                                                                                                                                                                                                                                                                   |
+| `aa` | 4     | `usb_status`, `usb_power` — status `0` idle / `1` delivering, power `0` or 3-68 W from the USB tiles at 0 W (separate 5 W phantom draw)                                                                                                                                                                                                                                                                    |
 | `c7` | 17    | `generator_start_soc?`, `generator_stop_soc?` — Smart Generator limits (note below)                                                                                                                                                                                                                                                                                                                        |
-| `d9` | 44    | `active_tariff?`, `usage_mode?` (both `0x0c`), `backup_soc?`, `backup_charge_soc?`, `backup_discharge_soc?`, `tou_mode_schedule` (slot count 0), `backup_status?` @6, `backup_start_timestamp?` @7 / `backup_end_timestamp?` @11, `active_backup_start_timestamp?` @15 / `active_backup_end_timestamp?` @19 — every entry pinned by offset (note below)                                                    |
+| `d9` | 44    | `active_tariff?`, `usage_mode?` (both `0x0c`), `backup_soc?`, `backup_charge_soc?`, `backup_discharge_soc?`, `tou_mode_schedule?` (slot-count byte only, always 0), `backup_status?` @6, `backup_start_timestamp?` @7 / `backup_end_timestamp?` @11, `active_backup_start_timestamp?` @15 / `active_backup_end_timestamp?` @19 — every entry at an explicit byte position (note below)                     |
 | `dc` | 6     | `port_memory_switch_error?`, `port_memory_switch_error_timestamp?` — inherited from A1783/A1785                                                                                                                                                                                                                                                                                                            |
 | `de` | 2 / 7 | `ac_output_schedule` (empty, or the 6-byte slot form)                                                                                                                                                                                                                                                                                                                                                      |
 | `df` | 7     | `silent_mode_switch`, `silent_mode_weekdays`, `silent_mode_start_minutes`, `silent_mode_end_minutes`                                                                                                                                                                                                                                                                                                       |
-| `f0` | 19    | `unknown_f0.00?` — `0x10` with the AC output on at 120 V, `0` unloaded and in the 240 V state; not the `ac_output_power_switch` mirror (`a7` byte 0 reads `0`/`1`/`2`)                                                                                                                                                                                                                                     |
-| `f9` | 29    | `hw_version`, `expansion_packs`, …                                                                                                                                                                                                                                                                                                                                                                         |
+| `f0` | 19    | `unknown_f0.00?` — `0x10` in 1888 of the 1910 frames where `a7` byte 0 reports the AC output enabled and in all 1689 frames where it reports the output disabled at `0`; 15 enabled-at-120 V and 7 enabled-at-240 V frames read `0`, so it tracks neither the switch nor the load                                                                                                                          |
+| `f9` | 29    | `sw_version` @0 (`1.0.3.6`), `hw_version` @24 (`0.3.4.5`) — the `AS510` map decodes nothing else in this tag, and `expansion_packs` is not published for this model                                                                                                                                                                                                                                        |
 | `fd` | 15    | `transaction_id` (ASCII ms timestamp)                                                                                                                                                                                                                                                                                                                                                                      |
 | `fe` | 5     | `msg_timestamp` (u32 LE)                                                                                                                                                                                                                                                                                                                                                                                   |
-| `a1` | 1     | constant, source byte: `0x34` (`0502`/`0402` carry `0x12`, command acks `0x32`)                                                                                                                                                                                                                                                                                                                            |
+| `a1` | 1     | constant, source byte: `0x22` on published commands (`0057`/`0093`/`0100`/`0101`/`0103`/`0113`/`0115`), `0x34` on telemetry (`0421`/`0900`/`0857`), `0x12` on `0402`/`0502`, `0x32` on command acks (`0893`/`0901`/`0903`/`0913`/`0915`/`085e`)                                                                                                                                                            |
 
 Still unmapped in `0421`/`0900` (Appendix B): `a1` (constant), `a9`, `b7`, `c6`, `d8`, `e0`,
 `f8`, `fa`, and message type `0502` (section below). Tag ids are msgtype-scoped: `c6`, `e0`,
@@ -601,11 +611,12 @@ the `?` suffix on every `d9` name. Byte 23 (`0xff` while idle, `50`/`52`/`53`/`1
 after app activity) and the `0xff` runs from byte 31 on stay undecoded.
 
 The entry also inherits two family info decoders, `0503` (`_AS220_0503`, `?`-suffixed energy
-totals only) and `0830` (`_PPS_VERSIONS_0830`, version strings). Neither appeared in either
-capture (observed device→host types: `0402`, `0421`, `0502`, `0900` plus the
-`0857`/`0893`/`0901`/`0903`/`085e` acks), so both are untested here. The `AS220` `0425` and
-`0504` blocks are deliberately **not** mapped for `AS510`: they were never sent by this
-firmware and their names (`battery_soc`, `ac_input_power`, `output_power_total`,
+totals only) and `0830` (`_PPS_VERSIONS_0830`, `hw_version`/`sw_version` — the same two names
+`0421` already reports with the same values). Neither appeared in either capture (observed
+device→host types: `0402`, `0421`, `0502`, `0900` plus the `0857`/`0893`/`0901`/`0903`/`0913`/
+`0915`/`085e` acks), so both are untested here.
+The `AS220` `0425` and `0504` blocks are deliberately **not** mapped for `AS510`: this
+firmware never sent them, and their names (`battery_soc`, `ac_input_power`,
 `backup_start_timestamp`, `backup_end_timestamp`) would feed interval samples into live `0421`
 state.
 
@@ -616,11 +627,13 @@ The `?` suffix marks fields the map publishes **without on-device confirmation**
 `dc` are taken byte for byte from the Solarix `0421` maps (A1763/A1765/A1783/A1785), where
 those offsets hold the DC input plug state and the output-port-memory fault code plus its
 restore time; the S5000 has no DC input and never raised that fault, so the bytes read `00`
-in every captured frame and cannot be checked against the app. `c7` comes from the Smart
-Generator page: bytes 1-2 (`14 50` = 20 % / 80 %) equal the `0113` payload recorded on Save,
-but the values were never varied, so both soc fields stay unconfirmed (byte 0 = `20` has no
-observed meaning). Command tags are a separate namespace: the `0103` `a8` write sets
-`port_memory_switch` and is unrelated to telemetry `a8`.
+in every captured frame and cannot be checked against the app — the same reasoning puts `?`
+on `dc_input_power_total?` (a6 @4, always 0 on a unit with no DC input) and on
+`tou_mode_schedule?` (d9 @5, empty in every frame because no control can write a TOU plan
+here). `c7` comes from the Smart Generator page: bytes 1-2 (`14 50` = 20 % / 80 %) equal the
+`0113` payload recorded on Save, but the values were never varied, so both soc fields stay
+unconfirmed (byte 0 = `20` has no observed meaning). Command tags are a separate namespace:
+the `0103` `a8` write sets `port_memory_switch` and is unrelated to telemetry `a8`.
 
 ### 0x0502 — 5-minute energy statistics
 
@@ -655,18 +668,18 @@ b1 0b 040000343a000000000000   u16 @0 = AC discharge sample; u16 @2 = cumulative
                                (below); `64 00` at @6 while charging
 b2 0b 04000080d4000000000000   u16 @2 = 54400, constant (same id is `dc_output_power_*` in
                                five Solarix `0421` maps, which a constant does not fit)
-b3 0b 0400006c07000000000000   u16 @2 = 1900, constant
-c0 1f 044b02e901…              two identical 6-byte groups of (power, energy): the observed
-                               pairs are (0,0) (17,14) (38,32) (39,32) (39,33) (111,93)
-                               (132,110) (192,160) (211,176) (308,257) (587,489) (1214,1012);
-                               the second number is the first × 300/3600 × 10 (exact within
-                               rounding for all pairs), i.e. window power in W and window
-                               energy in 0.1 Wh — see below
+b3 0b 0400006c07000000000000   u16 @2 = 1900 in this frame; it steps +100 in single jumps (below)
+c0 1f 040000…                  two identical 6-byte groups of (power, energy); this idle frame
+                               carries all-zero groups, while the loaded and charging frames
+                               carry (17,14) (38,32) (39,32) (39,33) (111,93) (132,110)
+                               (192,160) (211,176) (308,257) (587,489) (1214,1012): the second
+                               number is the first × 300/3600 × 10 (exact within rounding for
+                               every pair), i.e. window power in W and window energy in 0.1 Wh
 c1 13 040000…                  same group form, tracking the battery-side share: equal to `c0`
                                while idling on the grid (39,33), far below it while AC charging
                                (21,18 against 1214,1012)
 c2 35 040000…                  group slots of the same (power, energy) shape; the value at
-                               @0 is the `c1` window energy in all 33 frames, the slot at @24
+                               @0 is the `c1` window energy in all 46 frames, the slot at @24
                                carries a window energy of either group (the `c1` figure while
                                charging, the `c0` figure from 22:03:48 on); all other slots zero
 fd 05 035c111b6b               u32 LE epoch, +300 s per frame
@@ -682,38 +695,43 @@ field. Each pair tracks its own decoded state with r = 1.000 across the aligned 
 are window samples, not instantaneous values: at 21:28:48 every one of them read 56 while
 `ac_output_power` was 39, because the window still held the tail of the charge episode.
 
-`a6 @2` and `b1 @2` are cumulative u16 counters that only ever move by exactly +100, and they
-always tick in the same frame. Across the 33 recorded frames (19:33:47 → 22:18:48) they ran
-5565 → 6565 and 14800 → 15700, stepping only in the frames at 20:43:47, 21:18:47, 21:23:47,
-21:28:48, 21:38:47, 21:48:47, 22:03:48, 22:08:47 and 22:18:48 — gaps of 2100, 300, 301, 599,
-600, 901, 299 and 601 s. Nothing in the window data predicts them. Energy does not: the 19:48:47
-window carried 48.9 Wh of AC charging and the 21:13:47 window 25.7 Wh, both with no tick, while
-the 21:38:47 and 21:48:47 ticks fall in frames whose only measured flow is the 39 W load (3.3 Wh
-windows), and the 21:23:47 tick sits in a 101.2 Wh window. A fixed period does not either: under
-a steady 39 W discharge they tick every 600 s (a +100 per 0.1 min run-time quantum, i.e. 6 s
-units), yet during the 21:18–21:28 charge episode they tick every 300 s, and 21:53:47 and
-21:58:47 stay flat in the middle of that same discharge. They therefore accumulate some
-per-window quantity in steps of 100 whose rate differs between charge and discharge; units need
-a long steady episode of each — roughly 30 min at a known constant load, then 30 min of constant
-charging — read out in every frame. `b0 @2 = 23364` and `b2 @2 = 54400` never moved in any frame,
-while `b3 @2` held 1900 and stepped to 2000 in the 22:13:47 frame: the same +100 quantum, so it
-is very likely a counter of the same family on a slower scale.
+`a6 @2` and `b1 @2` are u16 counters that move in steps of 100, and nothing in the window data
+predicts when. Across the 46 recorded frames (19:33:47 → 23:23:47) `a6 @2` ran 5565 → 7365 and
+`b1 @2` 14800 → 16300, stepping together in the frames at 20:43:47, 21:18:47, 21:23:47,
+21:28:48, 21:38:47, 21:48:47, 22:03:48, 22:08:47, 22:18:48, 22:23:47, 22:33:47, 22:38:47,
+22:43:47, 22:53:47, 23:08:48 and 23:18:47 — tick gaps of 2100, 300, 301, 599, 600, 901, 299,
+601, 301, 900, 300, 301, 600, 900 and 600 s, with one frame carrying two steps. They do not
+always move together, and neither one is cumulative: at 22:13:47 `a6 @2` stepped alone while
+`b1 @2` held, and at 22:28:47 and 22:48:47 `b1 @2` stepped **down** by 100 with `a6 @2` flat,
+each of those two frames also carrying a +100 step of `b3 @2` (1900 → 2000 → 2100 → 2200).
+Energy does not explain them: the 19:48:47 window carried 48.9 Wh of AC charging and the
+21:13:47 window 25.7 Wh, both with no tick, while the 21:38:47 and 21:48:47 ticks fall in
+frames whose only measured flow is the 39 W load (3.3 Wh windows), and the 21:23:47 tick sits in
+a 101.2 Wh window. A fixed period does not either: under a steady 39 W discharge they tick every
+600 s (a +100 per 0.1 min run-time quantum), yet during the 21:18–21:28 charge episode they tick
+every 300 s, and 21:53:47 and 21:58:47 stay flat in the middle of that same discharge. They
+therefore accumulate some per-window quantity in steps of 100 whose rate differs between charge
+and discharge, with at least one of them able to run down again; settling units needs a long
+steady episode of each — roughly 30 min at a known constant load, then 30 min of constant
+charging — read out in every frame. `b0 @2 = 23364` and `b2 @2 = 54400` never moved in any
+frame, so they are the only constants in this group.
 
 The message stays **unmapped**: no `0421`-scoped precedent matches these tags in width and type
 byte, so every name would be invented, and the fields that do read as power and energy (the
 `a4`/`a6`/`a9`/`aa`/`b1` samples, the `c0`–`c2` window groups) are interval samples that would
 overwrite the live `0421` state names they decode into. The same reasoning is why the `AS220`
-`0425`/`0504` blocks are not inherited for this model; the two family decoders the entry does
-keep (`0503`, `0830`) publish only `?`-suffixed energy totals and version strings, so they
-cannot touch live state.
+`0425`/`0504` blocks are not inherited for this model. Of the two family decoders the entry
+does keep, `0503` publishes only `?`-suffixed energy totals and `0830` republishes
+`hw_version`/`sw_version`, which `0421` reports with the same values.
 
 ## Device behaviour notes
 
 - Any `0103` write lights the display: `display_switch` reported `1` right after a
   `soc_limits` command even though the command never touched `a2`. Restore with
   `display_switch=false` or wait out `display_timeout_seconds`.
-- `soc_limits` re-sends both SOC limits; a single-limit change still carries the other
-  limit from state, so partial writes are safe.
+- `soc_limits` always re-sends **both** SOC limits, filling an untouched limit from cached
+  state: one call carrying both limits is safe, two back-to-back single-limit calls are not
+  (race and byte evidence under 0x0103).
 - The app's AC charge-limit picker is a ± stepper over 100–1800 W in **10 W** steps; one
   press plus Save publishes a single `0101 a4` frame (`a4 03 02 ba04` = 1210 W) and the
   library writes the identical shape (`b004` = 1200 W).
@@ -740,27 +758,31 @@ cannot touch live state.
 - The app adds `a5 02 04 00` to its AC output schedule frames (`0093 a3`) but not to the
   silent-schedule frame (`0093 a4`); the field is undefined in the AS510 map and not
   required — library frames without it are accepted identically.
-- Pages batch their writes, switches do not: the charge-limit stepper and the SOC page
-  publish only on **Save**, while the Silent Charging and Grid Outage Alert switches
-  publish as soon as they are flipped.
+- Pages batch their writes, and only some switches do not: the charge-limit stepper, the SOC
+  page and the Silent Charging switch publish on **Save** (enable at 20:25:31 produced
+  nothing, the `0093 a4` frame follows the Save at 20:25:43), while Grid Outage Alert
+  publishes on the flip itself (20:14:07, 20:14:38, 20:14:49).
 - The Silent Charging page has no power control; `silent_charge_power` (telemetry `a3`)
   is reported (`1000` W) but never written by the app.
 - Smart Generator does use MQTT, but only from its own page: opening the page publishes
   the `0115` query and Save publishes the `0113` write (see 0x0113 / 0x0115). Switching
   the mode segment while the page is closed publishes nothing; the app keeps the state
   local until that page's Save runs.
-- The app writes Smart AC Output Mode **through the cloud API**: choosing `Never` changed
-  the device (`ac_output_timeout_minutes 720 → 0`) with no frame on the command topic. The
-  MQTT path works as well — `aa 03 02 0000` (Never) and `aa 03 02 d002` (720) were both
-  acked `0901 00` — and a library write is reflected back in the app, which shows the new
-  value after the device reports it upstream. The wheel offers 6/8/12/24 Hr plus `Never`
-  (higher entries scrolled off), matching `VALUE_OPTIONS [0,15,30,…,720,1440]`.
+- Smart AC Output Mode moves the device through MQTT: every `ac_output_timeout_minutes`
+  change in the capture is tied to a published `0101 aa 03 02 <u16 minutes>` frame (60, 720,
+  0, 720, 30, 720 at 19:45:14, 19:47:01, 20:29:32, 20:30:00, 20:36:30 and 20:40:16), each
+  acked `0901 00`, and each library write shows up in the app once the device reports
+  upstream. Opening the page and scrolling the wheel at 20:29:23 published nothing on its
+  own. The wheel offers 6/8/12/24 Hr plus `Never`, matching
+  `VALUE_OPTIONS [0,15,30,…,720,1440]`.
 - Raising `max_soc` above the current SOC starts AC charging inside one telemetry frame:
-  `soc_limits` max `80 → 100` at 21:08:51 moved `ac_input_power` from 39 W (the attached
-  120 V load) to 1212–1270 W, i.e. the whole `ac_input_limit`. Restoring max `→ 80` at
-  21:10:03 stopped it and the input power fields decay through an 83 W sample one frame
-  later. The same mechanism drove the 19:45 window: `ac_charge_limit 1800` plus
-  `ac_fast_charge_switch 1` measured 1633–1694 W of input.
+  `soc_limits` max `80 → 100` at 21:08:51 (`aa 02 01 64 ab 02 01 01`) moved `ac_input_power`
+  from 39 W (the attached 120 V load) to 1212–1270 W, i.e. the whole `ac_input_limit`.
+  Restoring max `→ 80` at 21:10:03 stopped it and the input power fields decay through an 83 W
+  sample one frame later. The library drove the identical pair again at 21:18:26 and restored
+  it at 21:24:10 to hold a seven-minute charge window for the `0502` counter analysis, with the
+  same input response. The same mechanism explains the 19:45 window: `ac_charge_limit 1800`
+  plus `ac_fast_charge_switch 1` measured 1633–1694 W of input.
 - `0421 d8` reports the power the AC stage moves rather than the load watts: two u16
   copies equal `ac_input_power` while charging (r = 0.997, up to 1694 W) and three u16
   copies sit at 23–31 with the output enabled and unloaded and at 48–57 with a 39 W load
@@ -782,7 +804,7 @@ each one drives:
 | Settings → AC Input Setting                            | 1200 W (± stepper, 100-1800 W) | `0101 a4` ac_charge_limit                           | app frame captured (1210 W); fast charge library-verified           |
 | Settings → Silent Charging                             | Off                            | `0093 a4` silent_schedule                           | app frame captured (switch on), library no-op byte-identical        |
 | Settings → SOC Settings                                | 1%-80%, Backup Reserve row     | `0103 aa`/`ab` soc_limits, `ad`/`ae` backup_reserve | app + library frames, both acked                                    |
-| Settings → Smart AC Output Mode                        | 12Hr                           | `0101 aa` ac_output_timeout_minutes                 | app wrote cloud-side (no frame); MQTT `aa 03 02 d002`/`0000` acked  |
+| Settings → Smart AC Output Mode                        | 12Hr                           | `0101 aa` ac_output_timeout_minutes                 | `aa 03 02 d002` / `aa 03 02 0000` both acked `0901 00`              |
 | Settings → Output Port Memory Switch                   | on                             | `0103 a8` port_memory_switch                        | library-verified                                                    |
 | Settings → Device Timeout                              | 1Hr                            | `0103 a6` device_timeout_minutes                    | wheel 30min/1/2/4/6 Hr; map options include 0/12/24 Hr              |
 | Settings → Screen Brightness                           | High                           | `0103 a3` display_mode_select                       | library-verified (3 = high)                                         |
@@ -870,8 +892,11 @@ Method availability comes from `SolixMqttDevicePps`: `set_ac_output`, `set_displ
 
 ## Appendix A — published frame log
 
-All frames published during the capture sessions (app-driven rows first, then
-library-driven; `fd`/`fe` fields differ per message by design).
+Selected evidence, in chronological order (the app and the library interleave from 19:47 on):
+one row per control and per ack status, `fd`/`fe` fields differing per message by design. The
+two capture sessions published 267 request frames — 260 distinct byte for byte, the 7 repeats
+being frames with no transaction id. 91 of them are quoted below; the accounting after the log
+names every remaining frame.
 
 ```text
 19:36:21 app 0103 ff09210003000f0103a10122a2020101fd0e003137393639343933383038343436
@@ -958,9 +983,42 @@ Ack frames:
 0913 ff09120003010f091300a10132a2020101c1
 ```
 
-The two verification-sweep batches added 37 request frames (10 × `0101`, 19 × `0103`,
-5 × `0093`, 2 × `0057`, 1 × `0100`) of shapes already tabulated above; they are in the
-capture log but not repeated here.
+Not repeated above:
+
+- 135 periodic request publishes that only re-arm the telemetry window: 75 × `0100` status
+  request, 60 × `0057` realtime trigger, all of a shape tabulated above.
+- 38 verification-sweep repeats (22 × `0103`, 11 × `0101`, 5 × `0093`) of the same shapes, from
+  the two batches described under Verification sweep.
+- 3 publishes byte-identical to a frame already quoted (the app sent the same `0103 b0` and
+  `0115` payloads twice each, and `0100` twice in the same second).
+
+Library re-test against the published map (22:41:28–22:43:13): every frame that session published,
+each acked `0901 00` / `0903 00` / `0893 00` and each value restored in the following frame;
+the reflections this session produced are the ones quoted for `backup_reserve_switch`,
+`outage_alert_switch` and the 1210 W charge limit:
+
+```text
+22:41:28 0101 ff09220003000f0101a10122a40302ba04fd0e003137393639363034383832323787   ac_charge_limit 1210
+22:41:28 0101 ff09220003000f0101a10122a40302b004fd0e00313739363936303438383733318f   restore 1200
+22:41:44 0103 ff09210003000f0103a10122a8020100fd0e003137393639363035303432353734   port_memory_switch off
+22:41:44 0103 ff09210003000f0103a10122a8020101fd0e003137393639363035303437363135   restore on
+22:41:46 0103 ff09250003000f0103a10122ad020114ae020101fd0e003137393639363035303632363883   backup_reserve on, level 20
+22:41:46 0103 ff09250003000f0103a10122ad02011eae020101fd0e003137393639363035303637373184   backup_reserve on, level 30
+22:41:47 0103 ff09250003000f0103a10122ad020114ae020100fd0e00313739363936303530373237368c   restore off, level 20
+22:41:49 0103 ff09210003000f0103a10122b0020101fd0e00313739363936303530393738342b   outage_alert_switch on
+22:41:50 0103 ff09210003000f0103a10122b0020100fd0e00313739363936303531303238382b   restore off
+22:42:11 0101 ff09210003000f0101a10122a7020101fd0e003137393639363035333138323337   ac_fast_charge_switch on
+22:42:12 0101 ff09210003000f0101a10122a7020100fd0e00313739363936303533323332373a   ac_fast_charge_switch off
+22:42:13 0103 ff09250003000f0103a10122aa020155ab020105fd0e0031373936393630353333383333c6   soc_limits 85 / 5
+22:42:14 0103 ff09250003000f0103a10122aa020150ab020101fd0e0031373936393630353334333337cf   restore 80 / 1
+22:42:16 0093 ff09260003000f0093a10122a40704011f2805a401fd0e003137393639363035333638343530   silent_schedule on
+22:42:17 0093 ff09260003000f0093a10122a40704001f2805a401fd0e003137393639363035333733343937   silent_schedule off
+22:42:26 0103 ff09210003000f0103a10122a2020101fd0e00313739363936303534363836393e   display_switch on
+22:42:27 0103 ff09210003000f0103a10122a2020100fd0e003137393639363035343733373538   display_switch off
+22:42:27 0101 ff09210003000f0101a10122a7020101fd0e00313739363936303534373838303f   a7 on via set_backup_charge (upstream alias)
+22:42:41 0101 ff09210003000f0101a10122a7020100fd0e003137393639363035363139313331   ac_fast_charge_switch off
+22:43:13 0093 ff09210003000f0093a10122a3020400fd0e0031373936393630353933343632a5   pps_output_schedule delete
+```
 
 ## Appendix B — unmapped wire tags
 

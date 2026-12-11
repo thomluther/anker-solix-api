@@ -50,6 +50,10 @@ def _now() -> str:
     return datetime.now().strftime("%H:%M:%S")
 
 
+# Serials seen this run; every line the probe writes is masked against them.
+SNS: set[str] = set()
+
+
 def mask_line(line: str, sns) -> str:
     """Strip unit serials from an output line, plain and inside frame hex."""
     if not MASK_SN:
@@ -66,7 +70,7 @@ def mask_line(line: str, sns) -> str:
 
 def log(msg: str, path: str = CHG) -> None:
     """Print and append one timestamped line to the given log file."""
-    line = f"{_now()} {msg}"
+    line = f"{_now()} {mask_line(msg, SNS)}"
     print(line, flush=True)
     _append(path, line + "\n")
 
@@ -104,12 +108,8 @@ async def main() -> None:  # pylint: disable=too-many-statements
         await myapi.get_bind_devices()
 
         mqtt_sns = [sn for sn, d in myapi.devices.items() if d.get("mqtt_supported")]
-        log(
-            mask_line(
-                f"devices: {[(sn, d.get('name')) for sn, d in myapi.devices.items()]}",
-                myapi.devices,
-            )
-        )
+        SNS.update(myapi.devices)
+        log(f"devices: {[(sn, d.get('name')) for sn, d in myapi.devices.items()]}")
         if not mqtt_sns:
             log("no mqtt devices")
             return
@@ -156,7 +156,7 @@ async def main() -> None:  # pylint: disable=too-many-statements
                     }
                 _append(
                     CAP,
-                    mask_line(json.dumps(rec, default=str), (device_sn,)) + "\n",
+                    mask_line(json.dumps(rec, default=str), SNS) + "\n",
                 )
             except Exception as err:  # pylint: disable=broad-exception-caught
                 log(f"capture error: {err!r}")
@@ -167,8 +167,9 @@ async def main() -> None:  # pylint: disable=too-many-statements
                     if key in ("topics", "last_message"):
                         continue
                     if key not in old or old[key] != val:
-                        shown = mask_line(device_sn, (device_sn,))
-                        log(f"{shown} {key}: {old.get(key, '<unset>')!r} -> {val!r}")
+                        log(
+                            f"{device_sn} {key}: {old.get(key, '<unset>')!r} -> {val!r}"
+                        )
                 prev[device_sn] = cur
             except Exception as err:  # pylint: disable=broad-exception-caught
                 log(f"state diff error: {err!r}")
@@ -251,7 +252,7 @@ async def main() -> None:  # pylint: disable=too-many-statements
                         }
                     _append(
                         INBOX_OUT,
-                        mask_line(json.dumps(out, default=str, sort_keys=True), (sn,))
+                        mask_line(json.dumps(out, default=str, sort_keys=True), SNS)
                         + "\n",
                     )
                     log(f"inbox {method} -> {out['ok']}")

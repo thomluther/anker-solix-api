@@ -5092,7 +5092,7 @@ _AS510_0421 = {  # S5000 param info; AS220 layout validated on a live device
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "15": {
-                NAME: "display_timeout_seconds",  # 0 (Never), 10, 30, 60, 300, 1800
+                NAME: "display_timeout_seconds",  # 10/30/60 seen here, family also lists 0/20/300/1800
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "17": {
@@ -5176,7 +5176,7 @@ _AS510_0421 = {  # S5000 param info; AS220 layout validated on a live device
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "04": {
-                NAME: "dc_input_power_total",  # # DC input power (solar + car charging)
+                NAME: "dc_input_power_total?",  # 0 in every frame: this unit has no DC input
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "06": {
@@ -5224,10 +5224,11 @@ _AS510_0421 = {  # S5000 param info; AS220 layout validated on a live device
         }
     },
     "a8": {
-        # Taken byte for byte from _A1783_0421, the only 0421 map that names these two
-        # bytes that way (_A1763_0421 calls them dc_input_power_switch/dc_input_power_total,
-        # _A1782_0421 uses a8 for pv_1_status/pv_1_power). The S5000 has no DC input, so both
-        # read 0 in every frame and cannot be checked against the app: unconfirmed.
+        # Taken byte for byte from _A1783_0421/_A1785_0421, the 0421 maps that name these
+        # two bytes dc_input_plug_status/dc_input_power (_A1763_0421 calls them
+        # dc_input_power_switch/dc_input_power_total, _A1782_0421 uses a8 for
+        # pv_1_status/pv_1_power). The S5000 has no DC input, so both read 0 in every frame
+        # and cannot be checked against the app: unconfirmed.
         BYTES: {
             "00": {
                 NAME: "dc_input_plug_status?",  # 0: Disconnected, 1: connected
@@ -5295,10 +5296,14 @@ _AS510_0421 = {  # S5000 param info; AS220 layout validated on a live device
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "05": {
-                # TOU slot count + (tariff, start_hr, end_hr) per slot; the app never wrote
-                # a TOU plan for the S5000 and 005e is refused, so this stays empty.
-                NAME: "tou_mode_schedule",
+                # TOU slot count. The slot body is deliberately not read: the epoch pair
+                # below lives at 7/11, inside the range a non-zero slot count would fill, so
+                # a length-less bin here would overlap those fields. Only a 0 count (empty
+                # schedule) was ever seen - the app has no TOU control for the S5000 and the
+                # 005e write group is refused by this firmware.
+                NAME: "tou_mode_schedule?",
                 TYPE: DeviceHexDataTypes.bin.value,
+                LENGTH: 1,
                 # Define both conversions since length of schedule is flexible within binary
                 STATE_CONVERTER: lambda value, state, cache: (
                     convert_pps_tou_schedule(value)
@@ -5371,7 +5376,9 @@ _AS510_0421 = {  # S5000 param info; AS220 layout validated on a live device
         ),
     },
     "dd": {
-        # Custom-mode charge/discharge schedule (live-confirmed vs app). Flexible structure!!!
+        # Custom-mode charge/discharge schedule (inherited; the examples below are 0093
+        # command payloads - this tag never appears in AS510 0421/0900 telemetry, so the
+        # write-only command has no state reflection). Flexible structure!!!
         # groups:u8  1: weekend same, 2: weekday + weekend
         # per group: weekdays:u8 (bit0=Mon..bit6=Sun), slots:u8 + 5 slots max
         # per slot: load_type:u8 (1=Charge, 2=Discharge), start_minutes:u16 LE, end_minutes:u16 LE
@@ -7564,8 +7571,9 @@ SOLIXMQTTMAP: Final[dict] = {
         "0900": _AS220_0421,
     },
     # SOLIX S5000 (AS510): standalone S5000 power station. The 0421/0900 field layout is
-    # the AS220 layout plus the two settings fields at the tail of tag a4; only the AC
-    # output switch differs (3-state Off/120V/240V instead of binary). The AS220 backup
+    # the AS220 layout with tag a4 extended by the byte-31 switch pair, plus the a8/c7/d9/dc
+    # blocks pinned to this unit's payload; only the AC output switch differs (3-state
+    # Off/120V/240V instead of binary). The AS220 backup
     # controls (005e group, 0090 backup_soc/pps_usage_mode) are refused by S5000 firmware
     # 1.0.3.6 (005e answers ack status 04, 0090 never answers), so they are not mapped.
     # Per-command frame evidence: docs/S5000_AS510_MQTT_Payload_Spec.md
@@ -7669,7 +7677,7 @@ SOLIXMQTTMAP: Final[dict] = {
                 },
             },
             SolixMqttCommands.display_timeout_seconds: CMD_COMMON_V2
-            | {  # 10, 20, 30, 60, 300, 1800 seconds
+            | {  # family option list minus 0 (Never); 10/30/60 observed on this unit
                 "a4": {
                     **CMD_DISPLAY_TIMEOUT_SEC["a2"],
                     VALUE_OPTIONS: [10, 20, 30, 60, 300, 1800],
@@ -7712,9 +7720,9 @@ SOLIXMQTTMAP: Final[dict] = {
         # interval samples into the live 0421 state names (battery_soc, ac_input_power,
         # output_power_total, backup_start/end_timestamp) - the same overwrite the 0502
         # section of the spec documents as the reason to stay unmapped.
-        # Inherited family decoders; neither appeared in either capture of this firmware
-        # (0503 publishes only ?-suffixed energy totals, 0830 only version strings, so there
-        # is no live-state overlap to get wrong).
+        # Inherited family decoders; neither appeared in either capture of this firmware.
+        # 0503 publishes only ?-suffixed energy totals; 0830 publishes hw_version/sw_version,
+        # which 0421 already reports with the same values, so the overlap is harmless.
         "0503": _AS220_0503,
         "0830": _PPS_VERSIONS_0830,
         # Interval: Only as response to status request, same content as 0421
