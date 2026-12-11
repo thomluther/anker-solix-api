@@ -28,6 +28,7 @@ from .mqttcmdmap import (
     CMD_AC_SOCKET_ALWAYS_ON_SWITCH,
     CMD_BACKUP_CHARGE_PLAN,
     CMD_BACKUP_PLAN_TIMESTAMPS_V2,
+    CMD_BACKUP_RESERVE_V2,
     CMD_BACKUP_STORM_GUARD_SWITCH_V2,
     CMD_BACKUP_SWITCH_V2,
     CMD_BATTERY_CHARGE_LIMITS,
@@ -5026,6 +5027,410 @@ _AS220_0421 = {
     "fe": {NAME: "msg_timestamp"},
 }
 
+
+_AS510_0421 = {  # S5000 param info; AS220 layout validated on a live device
+    TOPIC: "param_info",
+    "a2": {
+        BYTES: {
+            "01": {
+                NAME: "device_sn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+            "20": {
+                NAME: "device_pn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+            "26": {
+                NAME: "sw_version",
+                TYPE: DeviceHexDataTypes.var.value,
+                "values": 4,
+                REVERSED: True,
+            },
+        }
+    },
+    "a3": {
+        BYTES: {
+            "00": {
+                NAME: "working_status",  # 0 idle / 1 discharge / 2 charge / 3 sleep / 4 shutdown / 5 ???
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "04": {
+                NAME: "ac_input_limit_max",  # Max supported charge limit, seems fix
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "07": {
+                NAME: "wifi_signal",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "08": {
+                NAME: "mtu_size",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "10": {
+                NAME: "silent_charge_power",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
+    "a4": {
+        BYTES: {
+            "00": {
+                NAME: "ac_output_timer_seconds",  # AC off timer: disabled (0), min:0, max: 86400, step 300
+                TYPE: DeviceHexDataTypes.var.value,
+                LENGTH: 4,
+            },
+            "04": {
+                NAME: "ac_input_limit",  # AC charge limit: 100-2400 W, step: 100
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "06": {
+                NAME: "ac_frequency",  # 60 / 50 Hz
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "13": {
+                NAME: "device_timeout_minutes",  # 0 (Never), 30, 60, 120, 240, 360, 720, 1440
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "15": {
+                NAME: "display_timeout_seconds",  # 0 (Never), 10, 30, 60, 300, 1800
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "17": {
+                NAME: "display_mode",  # Low (1), Medium (2), High (3)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "19": {
+                NAME: "temp_unit_fahrenheit",  # Celsius (0) or Fahrenheit (1)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "20": {
+                NAME: "ac_fast_charge_switch",  # Ultrafast Charge switch: Disabled (0) or Enabled (1)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "21": {
+                NAME: "display_switch",  # Off (0), On (1)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "22": {
+                NAME: "port_memory_switch",  # Output Port Memory switch: Disabled (0) or Enabled (1)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "23": {
+                NAME: "max_soc",  # max_soc %
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "24": {
+                NAME: "min_soc",  # min_soc %
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "26": {NAME: "country_code", TYPE: DeviceHexDataTypes.str.value, LENGTH: 2},
+            "28": {
+                NAME: "ac_output_timeout_minutes",  # minutes; AS220 Smart AC output timeout (live: 240=4h, 720=12h)
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "30": {
+                NAME: "backup_reserve_percent",  # backup reserve level in %
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "31": {
+                NAME: "settings_switch_mask",  # bit0 backup reserve, bit1 grid outage alert
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+        }
+    },
+    "a5": {
+        BYTES: {
+            "00": {
+                NAME: "temperature",
+                SIGNED: True,
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "01": {
+                NAME: "battery_status",  # 0=standby, 1=discharge, 2=Charge,
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "02": {
+                NAME: "battery_soc",  # Battery SOC
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "03": {
+                NAME: "battery_soh",  # Battery SOH
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+        }
+    },
+    "a6": {
+        BYTES: {
+            "00": {
+                NAME: "output_power_total",  # Output power total (AC + DC)
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "02": {
+                NAME: "ac_input_power_total",  # AC Input power total, mirrors a7.04
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "04": {
+                NAME: "dc_input_power_total",  # # DC input power (solar + car charging)
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "06": {
+                NAME: "remaining_time_hours",  # hours with factor 0.1
+                TYPE: DeviceHexDataTypes.sile.value,
+                FACTOR: 0.1,
+                SIGNED: False,
+            },
+            "08": {
+                NAME: "main_battery_soc",  # SOC of main battery only
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "10": {
+                NAME: "ac_input_status",  # AC input status (0/1), mirrors a7.03 plug status
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "11": {
+                NAME: "input_power_total",  # AC and DC input power combined
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        },
+    },
+    "a7": {
+        BYTES: {
+            "00": {
+                NAME: "ac_output_power_switch",  # Off (0), On (1)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "01": {
+                NAME: "ac_output_power",  # AC Output power
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "03": {
+                NAME: "ac_input_plug_status",  # 0: Disconnected, 1: connected
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "04": {
+                NAME: "ac_input_power",  # AC input, mirrors a6.02
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "07": {
+                NAME: "ac_output_timer_remaining_seconds",
+                TYPE: DeviceHexDataTypes.var.value,
+            },
+        }
+    },
+    "a8": {
+        # Inherited from the Solarix 0421 maps (A1763/A1765/A1783/A1785 define this tag the
+        # same way). The S5000 has no DC input, so both fields read 0 and cannot be checked
+        # against the app: unconfirmed.
+        BYTES: {
+            "00": {
+                NAME: "dc_input_plug_status?",  # 0: Disconnected, 1: connected
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "01": {
+                NAME: "dc_input_power?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
+    "aa": {
+        BYTES: {
+            "00": {
+                NAME: "usb_status",  # USB total status: Inactive (0), Discharging (1), Charging (2)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "01": {
+                NAME: "usb_power",  # Total USB power
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
+    "c7": {
+        # Smart Generator battery limits. Byte 1/2 match the 0113 payload seen on the Save
+        # button (a4 = Start SOC 20, a5 = Stop SOC 80) in one snapshot; never varied here,
+        # so unconfirmed. Byte 0 is 0x20 (32) with no observed meaning.
+        BYTES: {
+            "01": {
+                NAME: "generator_start_soc?",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "02": {
+                NAME: "generator_stop_soc?",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+        }
+    },
+    "d9": {
+        # TOU mode selector + backup + Time-of-Use plan
+        BYTES: [
+            {
+                NAME: "active_tariff",  # TOUSystemStatus: 0=None, 1=Peak, 2=Mid Peak, 3=Off Peak
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            {
+                NAME: "usage_mode",  # TOUSettingSystemStatus: 0=Standard, 1=Time-of-Use, 2=Self-Consumption, 3=Custom
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            {
+                NAME: "backup_soc",  # backup reserve % (discharge floor for tou)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            {
+                NAME: "backup_charge_soc",  # changed with max_soc % (for tou and backup usage)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            {
+                NAME: "backup_discharge_soc",  # changed with min_soc % (for backup discharge?)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            # Byte 5 is the tou schedule slot count and 6+ holds the TOU schedule:
+            # (tariff(1=Peak,2=Mid,3=Off), start_hr, end_hr) * tou_slot_count
+            # App allows max 6 slots, remainder of field has different purpose
+            {
+                NAME: "tou_mode_schedule",
+                TYPE: DeviceHexDataTypes.bin.value,
+                # Define both conversions since length of schedule is flexible within binary
+                STATE_CONVERTER: lambda value, state, cache: (
+                    convert_pps_tou_schedule(value)
+                    if value is not None
+                    else convert_pps_tou_schedule(state)
+                ),
+            },
+            {
+                NAME: "backup_status",  # 0: inactive, 1: planned charge: 2: storm guard charge
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            {
+                NAME: "backup_switch",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            {
+                NAME: "storm_guard_switch",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            {
+                NAME: "backup_start_timestamp",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+            },
+            {
+                NAME: "backup_end_timestamp",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+            },
+            {
+                # Running window of either Backup Mode plan, 0 when none is running
+                NAME: "active_backup_start_timestamp",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+            },
+            {
+                NAME: "active_backup_end_timestamp",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+            },
+        ]
+    },
+    "dc": {
+        # Inherited from A1783/A1785 0421; never fired on this unit, so unconfirmed.
+        BYTES: {
+            "00": {
+                # None (0), discharge over-temp (1), discharge low-temp (2), low battery (3), BMS comm error (4), over-current (5),
+                # MOS over-temp (6), pre-discharge MOS fault (7), main charge MOS fault (8), main discharge MOS fault (9)
+                NAME: "port_memory_switch_error?",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "01": {
+                # When the restore is due: fault time plus the configured recovery delay
+                NAME: "port_memory_switch_error_timestamp?",
+                TYPE: DeviceHexDataTypes.var.value,
+            },
+        }
+    },
+    "de": {
+        # AC Output switch schedule (live-confirmed vs app). Flexible structure!!!
+        # 0-5 time slots, each can be activated or deactivated separately
+        # per slot: active:u8 (0=disabled, 1=enabled), weekdays:u8 (bit0=Mon..bit6=Sun)
+        # per slot: switch:u8 (1=On, 2=Off), daytime_minutes:u16 LE
+        # a3  0c 04    02: 01: 5f: 01: 1e:00:  01: 04: 00: 6e:05
+        #        bin   cnt act wkd sw  00:30   act wkd sw  1390
+        NAME: "ac_output_schedule",
+        STATE_CONVERTER: lambda value, state, cache: (
+            convert_pps_output_schedule(value)
+            if value is not None
+            else convert_pps_output_schedule(state)
+        ),
+    },
+    "dd": {
+        # Custom-mode charge/discharge schedule (live-confirmed vs app). Flexible structure!!!
+        # groups:u8  1: weekend same, 2: weekday + weekend
+        # per group: weekdays:u8 (bit0=Mon..bit6=Sun), slots:u8 + 5 slots max
+        # per slot: load_type:u8 (1=Charge, 2=Discharge), start_minutes:u16 LE, end_minutes:u16 LE
+        # a2  0e 04    01: 1f: 02: 01: 00:00:68:01: 02: 68:01:d0:02
+        # a2  15 04    02: 1f: 02: 01: 00:00:68:01: 02: 68:01:d0:02  :60: 01: 02: 00:00: 3c:00
+        #        bin   grp wk  slt dis    00   360  ch    360   720   wk  slt chg    00     60
+        NAME: "custom_mode_schedule",
+        STATE_CONVERTER: lambda value, state, cache: (
+            convert_pps_custom_schedule(value)
+            if value is not None
+            else convert_pps_custom_schedule(state)
+        ),
+    },
+    "df": {
+        # Silent-mode schedule (live-confirmed vs app)
+        BYTES: {
+            "00": {
+                NAME: "silent_mode_switch",  # 0/1
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "01": {
+                NAME: "silent_mode_weekdays",  # Bitmask: 0:sun:sat:fri:thu:wed:tue:mon
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "02": {
+                NAME: "silent_mode_start_minutes",  # start, minutes of day (u16 LE)
+                TYPE: DeviceHexDataTypes.sile.value,
+                SIGNED: False,
+            },
+            "04": {
+                NAME: "silent_mode_end_minutes",  # end, minutes of day (u16 LE)
+                TYPE: DeviceHexDataTypes.sile.value,
+                SIGNED: False,
+            },
+        }
+    },
+    "f0": {
+        BYTES: {
+            "00": {
+                NAME: "ac_output_power_switch_f0",  # dup of ac_output_power_switch - live-confirmed via isolation test
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+        }
+    },
+    # "da": # Field used for screen schedule and theme settings, not supported on device
+    "f9": {
+        BYTES: {
+            "00": {
+                NAME: "sw_version",
+                TYPE: DeviceHexDataTypes.var.value,
+                "values": 4,
+                REVERSED: True,
+            },
+            "24": {
+                NAME: "hw_version",
+                TYPE: DeviceHexDataTypes.var.value,
+                "values": 4,
+                REVERSED: True,
+            },
+        }
+    },
+    "fd": {  # app transactionId: 13-digit ms-epoch ASCII of last request, persistent across messages
+        NAME: "transaction_id",
+        TYPE: DeviceHexDataTypes.str.value,
+    },
+    "fe": {NAME: "msg_timestamp"},
+}
+
+
 _AS220_0503 = {
     TOPIC: "state_info",
     "a2": {
@@ -7147,6 +7552,198 @@ SOLIXMQTTMAP: Final[dict] = {
         "0830": _PPS_VERSIONS_0830,
         # Interval: Only as response to status request, same content as 0421
         "0900": _AS220_0421,
+    },
+    # SOLIX S5000 (AS510): standalone S5000 power station. The 0421/0900 field layout is
+    # the AS220 layout plus the two settings fields at the tail of tag a4; only the AC
+    # output switch differs (3-state Off/120V/240V instead of binary). The AS220 backup
+    # controls (005e group, 0090 backup_soc/pps_usage_mode) are refused by S5000 firmware
+    # 1.0.3.6 (005e answers ack status 04, 0090 never answers), so they are not mapped.
+    # Per-command frame evidence: docs/S5000_AS510_MQTT_Payload_Spec.md
+    "AS510": {
+        "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
+        "0093": {
+            COMMAND_LIST: [
+                SolixMqttCommands.pps_custom_schedule,  # field a2
+                SolixMqttCommands.pps_output_schedule,  # field a3
+                SolixMqttCommands.silent_schedule,  # field a4
+            ],
+            SolixMqttCommands.pps_custom_schedule: CMD_PPS_CUSTOM_SCHEDULE_V2,
+            SolixMqttCommands.pps_output_schedule: CMD_PPS_OUTPUT_SCHEDULE_V2,
+            SolixMqttCommands.silent_schedule: CMD_PPS_SILENT_SCHEDULE_V2,
+        },
+        "0100": CMD_STATUS_REQUEST
+        | {  # Device status request (one time status messages 0900)
+            "a2": {
+                TYPE: DeviceHexDataTypes.bin.value,
+                LENGTH: 1,
+                BYTES: {
+                    "00": {
+                        NAME: "push_status_request",  # Push (1)
+                        TYPE: DeviceHexDataTypes.ui.value,
+                        VALUE_DEFAULT: 1,
+                    },
+                },
+            }
+        },
+        "0101": {
+            # AC command group
+            COMMAND_LIST: [
+                SolixMqttCommands.ac_output_switch,  # field a2
+                SolixMqttCommands.ac_output_timer,  # field a3
+                SolixMqttCommands.ac_charge_limit,  # field a4
+                SolixMqttCommands.ac_fast_charge_switch,  # field a7
+                SolixMqttCommands.ac_output_timeout_minutes,  # Smart timeout field aa
+            ],
+            SolixMqttCommands.ac_output_switch: CMD_COMMON_V2
+            | {  # S5000 AC output is 3-state, unlike the binary AS220 switch
+                "a2": {
+                    **CMD_AC_OUTPUT_SWITCH["a2"],
+                    NAME: "set_ac_output_switch",  # Off (0) | 120V output (1) | 240V output (2)
+                    STATE_NAME: "ac_output_power_switch",
+                    VALUE_OPTIONS: {"off": 0, "ac_120v": 1, "ac_240v": 2},
+                },
+            },
+            SolixMqttCommands.ac_output_timer: CMD_COMMON_V2
+            | {
+                "a3": {
+                    NAME: "set_ac_output_timer_seconds",  # AC Out countdown seconds, custom range: 0-86400, step 300
+                    TYPE: DeviceHexDataTypes.var.value,
+                    STATE_NAME: "ac_output_timer_seconds",
+                    VALUE_MIN: 0,
+                    VALUE_MAX: 86400,
+                    VALUE_STEP: 300,
+                },
+            },
+            SolixMqttCommands.ac_charge_limit: CMD_COMMON_V2
+            | {  # in W; min: 100, max: 1200, step: 100
+                "a4": {
+                    **CMD_AC_CHARGE_LIMIT["a2"],
+                    VALUE_MIN: 100,
+                    VALUE_MAX: 1200,  # lowest limit
+                    VALUE_MAX_STATE: "ac_input_limit_max",  # adopt limit based on device variant
+                    VALUE_STEP: 100,
+                },
+            },
+            SolixMqttCommands.ac_fast_charge_switch: CMD_COMMON_V2
+            | {"a7": CMD_AC_FAST_CHARGE_SWITCH["a2"]},
+            SolixMqttCommands.ac_output_timeout_minutes: CMD_COMMON_V2
+            | {
+                "aa": {
+                    NAME: "set_ac_output_timeout_minutes",  # App Smart AC Output Mode, Timeout Never(0), 15m, 30m, 1h, 2h, 4h, 6h, 8h, 10h, 12h, 24h
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    STATE_NAME: "ac_output_timeout_minutes",
+                    VALUE_OPTIONS: [0, 15, 30, 60, 120, 240, 360, 480, 600, 720, 1440],
+                },
+            },
+        },
+        "0103": {
+            # Other command group
+            COMMAND_LIST: [
+                SolixMqttCommands.display_switch,  # field a2
+                SolixMqttCommands.display_mode_select,  # field a3
+                SolixMqttCommands.display_timeout_seconds,  # field a4
+                SolixMqttCommands.temp_unit_switch,  # field a5
+                SolixMqttCommands.device_timeout_minutes,  # field a6
+                SolixMqttCommands.port_memory_switch,  # field a8
+                SolixMqttCommands.soc_limits,  # field aa, ab
+                SolixMqttCommands.backup_reserve,  # field ad, ae
+                SolixMqttCommands.outage_alert_switch,  # field b0
+            ],
+            SolixMqttCommands.display_switch: CMD_COMMON_V2
+            | {"a2": CMD_DISPLAY_SWITCH["a2"]},
+            SolixMqttCommands.display_mode_select: CMD_COMMON_V2
+            | {  # only Low (1), Medium (2), High (3)
+                "a3": {
+                    **CMD_DISPLAY_MODE["a2"],
+                    VALUE_OPTIONS: {"low": 1, "medium": 2, "high": 3},
+                },
+            },
+            SolixMqttCommands.display_timeout_seconds: CMD_COMMON_V2
+            | {  # 10, 20, 30, 60, 300, 1800 seconds
+                "a4": {
+                    **CMD_DISPLAY_TIMEOUT_SEC["a2"],
+                    VALUE_OPTIONS: [10, 20, 30, 60, 300, 1800],
+                },
+            },
+            SolixMqttCommands.temp_unit_switch: CMD_TEMP_UNIT_V2,  # Celsius (0) | Fahrenheit (1)
+            SolixMqttCommands.device_timeout_minutes: CMD_COMMON_V2
+            | {  # 0 (Never), 30, 60, 120, 240, 360, 720, 1440 minutes
+                "a6": CMD_DEVICE_TIMEOUT_MIN["a2"],
+            },
+            SolixMqttCommands.port_memory_switch: CMD_COMMON_V2
+            | {"a8": CMD_PORT_MEMORY_SWITCH["a2"]},
+            SolixMqttCommands.soc_limits: CMD_SOC_LIMITS_V2,
+            # Contains fields aa ab for the limits
+            # aa = max_soc: 80, 85, 90, 95, 100 %
+            # ab = min_soc: 1, 5, 10, 15, 20 %
+            SolixMqttCommands.backup_reserve: CMD_BACKUP_RESERVE_V2,
+            # ad = backup reserve level in %, ae = backup reserve switch (the app always
+            # writes both together); both mirror into 0421/0900 tag a4 key 30/31
+            SolixMqttCommands.outage_alert_switch: CMD_OUTAGE_ALERT_SWITCH_V2,
+            # b0 = grid outage alert switch, mirrored in a4 key 31 bit1
+        },
+        # Interval: Irregular, triggered on app actions
+        "0402": {
+            "a2": {
+                BYTES: {
+                    "00": {
+                        NAME: "device_sn",
+                        TYPE: DeviceHexDataTypes.str.value,
+                        LENGTH: 17,
+                    },
+                }
+            },
+            "fe": {NAME: "msg_timestamp"},
+        },
+        # Interval: ~3-5 seconds, but only with realtime trigger
+        "0421": _AS510_0421,
+        # Interval: irregular, may only be sent once backup plan active
+        "0425": {
+            "a2": {
+                NAME: "storm_guard_status?"
+            },  # 10 and 11 seen, same value as in 0c25 cloud command
+            "a3": {NAME: "backup_start_timestamp", SIGNED: False},
+            "a4": {NAME: "backup_end_timestamp", SIGNED: False},
+        },
+        # Interval: Irregular, once every 11? hours
+        "0503": _AS220_0503,
+        # Interval: Every 5 min
+        "0504": {
+            "a2": {
+                BYTES: {
+                    "00": {
+                        NAME: "dc_input_power_total?",  # # DC input power (solar + car charging)
+                        TYPE: DeviceHexDataTypes.sile.value,
+                    },
+                    "02": {
+                        NAME: "unknown_a2.02?",
+                        TYPE: DeviceHexDataTypes.sile.value,
+                    },
+                    "04": {
+                        NAME: "battery_soc",  # overall SOC?
+                        TYPE: DeviceHexDataTypes.ui.value,
+                    },
+                }
+            },
+            "a3": {
+                BYTES: {
+                    "00": {
+                        NAME: "ac_input_power",  # Input power
+                        TYPE: DeviceHexDataTypes.sile.value,
+                    },
+                    "02": {
+                        NAME: "output_power_total",  # Output power total (AC + DC)
+                        TYPE: DeviceHexDataTypes.sile.value,
+                    },
+                }
+            },
+            "fd": {NAME: "local_timestamp"},
+            "fe": {NAME: "msg_timestamp"},
+        },
+        # Interval: Irregular, triggered on app actions, no fixed interval
+        "0830": _PPS_VERSIONS_0830,
+        # Interval: Only as response to status request, same content as 0421
+        "0900": _AS510_0421,
     },
     # PPS F1500
     "A1772": {
