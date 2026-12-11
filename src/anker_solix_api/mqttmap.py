@@ -5120,9 +5120,9 @@ _AS510_0421 = _AS220_0421 | {
             "05": {
                 # TOU slot count. The slot body is deliberately not read: the epoch pair
                 # below lives at 7/11, inside the range a non-zero slot count would fill, so
-                # a length-less bin here would overlap those fields. Only a 0 count (empty
-                # schedule) was ever seen - the App has no TOU control for the S5000 and the
-                # 005e write group is refused by this firmware.
+                # a length-less bin here would overlap those fields. The slot count stays 0
+                # even with an active plan: the App sends the TOU schedule as a separate 005e
+                # write (device acks status 00), which is not echoed back into this 0421 tag.
                 NAME: "tou_mode_schedule?",
                 TYPE: DeviceHexDataTypes.bin.value,
                 LENGTH: 1,
@@ -5141,7 +5141,8 @@ _AS510_0421 = _AS220_0421 | {
             "07": {
                 # Epoch pair live-confirmed: 1796946413 -> 1796950013 (exactly 1 h) in the
                 # 332 frames up to 19:46:52, gone from 19:46:53 on when it expired. No App
-                # control writes it and 005e/0090 are refused, so the owner stays unclear.
+                # control writes it and the 0090 backup-plan group never answers, so the
+                # owner stays unclear.
                 NAME: "backup_start_timestamp?",
                 TYPE: DeviceHexDataTypes.var.value,
                 SIGNED: False,
@@ -7321,11 +7322,123 @@ SOLIXMQTTMAP: Final[dict] = {
     # SOLIX S5000 (AS510): standalone S5000 power station. The 0421/0900 field layout is
     # the AS220 layout with tag a4 extended by the byte-31 switch pair, plus the a8/c7/d9/dc
     # blocks pinned to this unit's payload; only the AC output switch differs (3-state
-    # Off/120V/240V instead of binary). The AS220 backup
-    # controls (005e group, 0090 backup_soc/pps_usage_mode) are refused by S5000 firmware
-    # 1.0.3.6 (005e answers ack status 04, 0090 never answers), so they are not mapped.
+    # Off/120V/240V instead of binary). The 005e TOU write is accepted by S5000 firmware
+    # 1.0.3.6 (device acks status 00 with a 0900 reply) and is mapped below for decode;
+    # the 0090 backup_soc/pps_usage_mode group was never answered and stays unmapped.
     "AS510": {
         "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
+        "005e": {
+            # Time-of-Use plan write (app -> device on cmd/.../req; device acks with a 0900
+            # status byte, 00 = success, on fw 1.0.3.6). Carries tariff TYPES only; the
+            # $/kWh prices live cloud-side (charging_energy_service utility rate plan) and
+            # are never in this frame. Layout: a2 usage_mode, a3 season-block count, then
+            # per block: <months> <weekday_count> <weekday_sched> <weekend_count>
+            # <weekend_sched>. Each schedule is <count> slots of 3 bytes (start_hr, end_hr,
+            # tariff); tariff 1=Peak 2=Mid 3=Off, end_hr 24 = 0x18. A season crossing the
+            # year boundary is split into two blocks (Oct-May -> Oct-Dec + Jan-May), so a
+            # 2-season plan can carry 3 blocks. Slot order is (start,end,tariff) with the
+            # count in its own field, unlike the AS220 convert_pps_tou_schedule
+            # (type,start,end, count embedded), so the schedule tags stay raw bin.
+            # Confirmed across three plans.
+            "a2": {
+                NAME: "tou_usage_mode",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "a3": {
+                NAME: "tou_season_count",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "a4": {
+                NAME: "tou_season1_months",
+                TYPE: DeviceHexDataTypes.bin.value,
+                BYTES: {
+                    "00": {
+                        NAME: "tou_season1_start_month",
+                        TYPE: DeviceHexDataTypes.ui.value,
+                    },
+                    "01": {
+                        NAME: "tou_season1_end_month",
+                        TYPE: DeviceHexDataTypes.ui.value,
+                    },
+                },
+            },
+            "a5": {
+                NAME: "tou_season1_weekday_slot_count",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "a6": {
+                NAME: "tou_season1_weekday_schedule",
+                TYPE: DeviceHexDataTypes.bin.value,
+            },
+            "a7": {
+                NAME: "tou_season1_weekend_slot_count",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "a8": {
+                NAME: "tou_season1_weekend_schedule",
+                TYPE: DeviceHexDataTypes.bin.value,
+            },
+            "a9": {
+                NAME: "tou_season2_months",
+                TYPE: DeviceHexDataTypes.bin.value,
+                BYTES: {
+                    "00": {
+                        NAME: "tou_season2_start_month",
+                        TYPE: DeviceHexDataTypes.ui.value,
+                    },
+                    "01": {
+                        NAME: "tou_season2_end_month",
+                        TYPE: DeviceHexDataTypes.ui.value,
+                    },
+                },
+            },
+            "aa": {
+                NAME: "tou_season2_weekday_slot_count",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "ab": {
+                NAME: "tou_season2_weekday_schedule",
+                TYPE: DeviceHexDataTypes.bin.value,
+            },
+            "ac": {
+                NAME: "tou_season2_weekend_slot_count",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "ad": {
+                NAME: "tou_season2_weekend_schedule",
+                TYPE: DeviceHexDataTypes.bin.value,
+            },
+            "ae": {
+                NAME: "tou_season3_months",
+                TYPE: DeviceHexDataTypes.bin.value,
+                BYTES: {
+                    "00": {
+                        NAME: "tou_season3_start_month",
+                        TYPE: DeviceHexDataTypes.ui.value,
+                    },
+                    "01": {
+                        NAME: "tou_season3_end_month",
+                        TYPE: DeviceHexDataTypes.ui.value,
+                    },
+                },
+            },
+            "af": {
+                NAME: "tou_season3_weekday_slot_count",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "b0": {
+                NAME: "tou_season3_weekday_schedule",
+                TYPE: DeviceHexDataTypes.bin.value,
+            },
+            "b1": {
+                NAME: "tou_season3_weekend_slot_count",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "b2": {
+                NAME: "tou_season3_weekend_schedule",
+                TYPE: DeviceHexDataTypes.bin.value,
+            },
+        },
         "0093": {
             COMMAND_LIST: [
                 SolixMqttCommands.pps_custom_schedule,  # field a2
