@@ -7343,6 +7343,18 @@ SOLIXMQTTMAP: Final[dict] = {
             # and decoded via convert_as510_tou_schedule into the canonical ranges dict, so
             # it matches how every other model exposes tou_mode_schedule.
             # Confirmed across three plans.
+            # NOTE: 005e is overloaded on the S5000. The app also sends short
+            # a2=04 frames on this same msgtype for the backup charge plan /
+            # storm guard group: a3=option select (0=backup_switch,
+            # 1=storm_guard_switch), a4=on/off switch for that option,
+            # a5=timestamps enable, a6=[max_soc,min_soc,start_ts,end_ts]
+            # (LE timestamps). The device accepts them (085e ack, status 00),
+            # matching the Gen2 CMD_BACKUP_STORM_GUARD_SWITCH_V2 /
+            # CMD_BACKUP_SWITCH_V2 / CMD_BACKUP_PLAN_TIMESTAMPS_V2 commands.
+            # They are deliberately NOT wired here: the a2=04 tags collide with
+            # the TOU schedule decode above (a3/a4/a5/a6), and unlike Gen2 the
+            # S5000 has no separate 0090 group to hold TOU. Verified live on
+            # fw 1.0.3.6 (storm guard on/off, plan set/quit all acked status 00).
             "a2": {
                 NAME: "tou_usage_mode",
                 TYPE: DeviceHexDataTypes.ui.value,
