@@ -28,7 +28,6 @@ from .mqttcmdmap import (
     CMD_AC_SOCKET_ALWAYS_ON_SWITCH,
     CMD_BACKUP_CHARGE_PLAN,
     CMD_BACKUP_PLAN_TIMESTAMPS_V2,
-    CMD_BACKUP_RESERVE_V2,
     CMD_BACKUP_STORM_GUARD_SWITCH_V2,
     CMD_BACKUP_SWITCH_V2,
     CMD_BATTERY_CHARGE_LIMITS,
@@ -5028,113 +5027,22 @@ _AS220_0421 = {
 }
 
 
-_AS510_0421 = {  # S5000 param info; AS220 layout validated on a live device
-    TOPIC: "param_info",
-    "a2": {
-        BYTES: {
-            "01": {
-                NAME: "device_sn",
-                TYPE: DeviceHexDataTypes.str.value,
-            },
-            "20": {
-                NAME: "device_pn",
-                TYPE: DeviceHexDataTypes.str.value,
-            },
-            "26": {
-                NAME: "sw_version",
-                TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
-                REVERSED: True,
-            },
-        }
-    },
-    "a3": {
-        BYTES: {
-            "00": {
-                NAME: "working_status",  # 0 idle / 1 discharge / 2 charge / 3 sleep / 4 shutdown / 5 ???
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "04": {
-                NAME: "ac_input_limit_max",  # Max supported charge limit, seems fix
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
-            "07": {
-                NAME: "wifi_signal",
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "08": {
-                NAME: "mtu_size",
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
-            "10": {
-                NAME: "silent_charge_power",
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
-        }
-    },
+_AS510_0421 = _AS220_0421 | {
+    # S5000 param info (firmware 1.0.3.6), live-verified against the App. Only the deltas
+    # from the AS220 layout are listed; every other tag decodes as _AS220_0421.
+    # Evidence: 373 x 0421 and 10 x 0900 frames of a live capture, payload 437/438 bytes.
     "a4": {
+        **_AS220_0421["a4"],
         BYTES: {
-            "00": {
-                NAME: "ac_output_timer_seconds",  # AC off timer: disabled (0), min:0, max: 86400, step 300
-                TYPE: DeviceHexDataTypes.var.value,
-                LENGTH: 4,
-            },
-            "04": {
-                NAME: "ac_input_limit",  # AC charge limit: 100-2400 W, step: 100
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
-            "06": {
-                NAME: "ac_frequency",  # 60 / 50 Hz
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "13": {
-                NAME: "device_timeout_minutes",  # 0 (Never), 30, 60, 120, 240, 360, 720, 1440
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
-            "15": {
-                NAME: "display_timeout_seconds",  # 10/30/60 seen here, family also lists 0/20/300/1800
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
-            "17": {
-                NAME: "display_mode",  # Low (1), Medium (2), High (3)
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "19": {
-                NAME: "temp_unit_fahrenheit",  # Celsius (0) or Fahrenheit (1)
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "20": {
-                NAME: "ac_fast_charge_switch",  # Ultrafast Charge switch: Disabled (0) or Enabled (1)
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "21": {
-                NAME: "display_switch",  # Off (0), On (1)
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "22": {
-                NAME: "port_memory_switch",  # Output Port Memory switch: Disabled (0) or Enabled (1)
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "23": {
-                NAME: "max_soc",  # max_soc %
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "24": {
-                NAME: "min_soc",  # min_soc %
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "26": {NAME: "country_code", TYPE: DeviceHexDataTypes.str.value, LENGTH: 2},
-            "28": {
-                NAME: "ac_output_timeout_minutes",  # minutes; AS220 Smart AC output timeout (live: 240=4h, 720=12h)
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
+            **_AS220_0421["a4"][BYTES],
             "30": {
-                NAME: "backup_reserve_percent",  # backup reserve level in %
+                NAME: "backup_soc",  # level in %, set by the 0103 ad write
+                # (the 0090 backup_soc write of the siblings is ignored by this firmware)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "31": [
                 {
-                    NAME: "backup_reserve_switch",  # bit0, set by the 0103 ae write
+                    NAME: "backup_soc_switch",  # bit0, set by the 0103 ae write
                     MASK: 0x01,
                 },
                 {
@@ -5142,93 +5050,24 @@ _AS510_0421 = {  # S5000 param info; AS220 layout validated on a live device
                     MASK: 0x02,
                 },
             ],
-        }
-    },
-    "a5": {
-        BYTES: {
-            "00": {
-                NAME: "temperature",
-                SIGNED: True,
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "01": {
-                NAME: "battery_status",  # 0=standby, 1=discharge, 2=Charge,
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "02": {
-                NAME: "battery_soc",  # Battery SOC
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "03": {
-                NAME: "battery_soh",  # Battery SOH
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-        }
+        },
     },
     "a6": {
+        **_AS220_0421["a6"],
         BYTES: {
-            "00": {
-                NAME: "output_power_total",  # Output power total (AC + DC)
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
-            "02": {
-                NAME: "ac_input_power_total",  # AC Input power total, mirrors a7.04
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
+            **_AS220_0421["a6"][BYTES],
             "04": {
-                NAME: "dc_input_power_total?",  # 0 in every frame: this unit has no DC input
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
-            "06": {
-                NAME: "remaining_time_hours",  # hours with factor 0.1
-                TYPE: DeviceHexDataTypes.sile.value,
-                FACTOR: 0.1,
-                SIGNED: False,
-            },
-            "08": {
-                NAME: "main_battery_soc",  # SOC of main battery only
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "10": {
-                NAME: "ac_input_status",  # AC input status (0/1), mirrors a7.03 plug status
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "11": {
-                NAME: "input_power_total",  # AC and DC input power combined
+                NAME: "dc_input_power_total?",  # 0 in every frame: no DC input here
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         },
     },
-    "a7": {
-        BYTES: {
-            "00": {
-                NAME: "ac_output_power_switch",  # Off (0), On (1)
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "01": {
-                NAME: "ac_output_power",  # AC Output power
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
-            "03": {
-                NAME: "ac_input_plug_status",  # 0: Disconnected, 1: connected
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "04": {
-                NAME: "ac_input_power",  # AC input, mirrors a6.02
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
-            "07": {
-                NAME: "ac_output_timer_remaining_seconds",
-                TYPE: DeviceHexDataTypes.var.value,
-            },
-        }
-    },
     "a8": {
-        # Taken byte for byte from _A1783_0421/_A1785_0421, the 0421 maps that name these
-        # two bytes dc_input_plug_status/dc_input_power (_A1763_0421 calls them
+        # Byte for byte from _A1783_0421/_A1785_0421, the 0421 maps that name these two
+        # bytes dc_input_plug_status/dc_input_power (_A1763_0421 calls them
         # dc_input_power_switch/dc_input_power_total, _A1782_0421 uses a8 for
-        # pv_1_status/pv_1_power). The S5000 has no DC input, so both read 0 in every frame
-        # and cannot be checked against the app: unconfirmed.
+        # pv_1_status/pv_1_power). The S5000 has no DC input, so both read 0 in every
+        # frame and cannot be checked against the App: unconfirmed.
         BYTES: {
             "00": {
                 NAME: "dc_input_plug_status?",  # 0: Disconnected, 1: connected
@@ -5236,18 +5075,6 @@ _AS510_0421 = {  # S5000 param info; AS220 layout validated on a live device
             },
             "01": {
                 NAME: "dc_input_power?",
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
-        }
-    },
-    "aa": {
-        BYTES: {
-            "00": {
-                NAME: "usb_status",  # USB total status: Inactive (0), Discharging (1), Charging (2)
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "01": {
-                NAME: "usb_power",  # Total USB power
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -5282,11 +5109,6 @@ _AS510_0421 = {  # S5000 param info; AS220 layout validated on a live device
                 NAME: "usage_mode?",  # 0x0c in every frame, outside the 0-3 option set
                 TYPE: DeviceHexDataTypes.ui.value,
             },
-            "02": {
-                # 0 in every frame; the 0090 backup_soc write is ignored by this firmware
-                NAME: "backup_soc?",
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
             "03": {
                 NAME: "backup_charge_soc?",  # 0 in every frame
                 TYPE: DeviceHexDataTypes.ui.value,
@@ -5299,7 +5121,7 @@ _AS510_0421 = {  # S5000 param info; AS220 layout validated on a live device
                 # TOU slot count. The slot body is deliberately not read: the epoch pair
                 # below lives at 7/11, inside the range a non-zero slot count would fill, so
                 # a length-less bin here would overlap those fields. Only a 0 count (empty
-                # schedule) was ever seen - the app has no TOU control for the S5000 and the
+                # schedule) was ever seen - the App has no TOU control for the S5000 and the
                 # 005e write group is refused by this firmware.
                 NAME: "tou_mode_schedule?",
                 TYPE: DeviceHexDataTypes.bin.value,
@@ -5318,7 +5140,7 @@ _AS510_0421 = {  # S5000 param info; AS220 layout validated on a live device
             },
             "07": {
                 # Epoch pair live-confirmed: 1796946413 -> 1796950013 (exactly 1 h) in the
-                # 332 frames up to 19:46:52, gone from 19:46:53 on when it expired. No app
+                # 332 frames up to 19:46:52, gone from 19:46:53 on when it expired. No App
                 # control writes it and 005e/0090 are refused, so the owner stays unclear.
                 NAME: "backup_start_timestamp?",
                 TYPE: DeviceHexDataTypes.var.value,
@@ -5340,7 +5162,7 @@ _AS510_0421 = {  # S5000 param info; AS220 layout validated on a live device
                 TYPE: DeviceHexDataTypes.var.value,
                 SIGNED: False,
             },
-            # Byte 23 (0xff while idle, 50/52/53/114 in frames after app activity) and the
+            # Byte 23 (0xff while idle, 50/52/53/114 in frames after App activity) and the
             # 0xff runs from byte 31 on stay unmapped: no precedent, and nothing on this
             # unit moved them in a way that identifies them.
         }
@@ -5361,90 +5183,16 @@ _AS510_0421 = {  # S5000 param info; AS220 layout validated on a live device
             },
         }
     },
-    "de": {
-        # AC Output switch schedule (live-confirmed vs app). Flexible structure!!!
-        # 0-5 time slots, each can be activated or deactivated separately
-        # per slot: active:u8 (0=disabled, 1=enabled), weekdays:u8 (bit0=Mon..bit6=Sun)
-        # per slot: switch:u8 (1=On, 2=Off), daytime_minutes:u16 LE
-        # a3  0c 04    02: 01: 5f: 01: 1e:00:  01: 04: 00: 6e:05
-        #        bin   cnt act wkd sw  00:30   act wkd sw  1390
-        NAME: "ac_output_schedule",
-        STATE_CONVERTER: lambda value, state, cache: (
-            convert_pps_output_schedule(value)
-            if value is not None
-            else convert_pps_output_schedule(state)
-        ),
-    },
-    "dd": {
-        # Custom-mode charge/discharge schedule (inherited; the examples below are 0093
-        # command payloads - this tag never appears in AS510 0421/0900 telemetry, so the
-        # write-only command has no state reflection). Flexible structure!!!
-        # groups:u8  1: weekend same, 2: weekday + weekend
-        # per group: weekdays:u8 (bit0=Mon..bit6=Sun), slots:u8 + 5 slots max
-        # per slot: load_type:u8 (1=Charge, 2=Discharge), start_minutes:u16 LE, end_minutes:u16 LE
-        # a2  0e 04    01: 1f: 02: 01: 00:00:68:01: 02: 68:01:d0:02
-        # a2  15 04    02: 1f: 02: 01: 00:00:68:01: 02: 68:01:d0:02  :60: 01: 02: 00:00: 3c:00
-        #        bin   grp wk  slt dis    00   360  ch    360   720   wk  slt chg    00     60
-        NAME: "custom_mode_schedule",
-        STATE_CONVERTER: lambda value, state, cache: (
-            convert_pps_custom_schedule(value)
-            if value is not None
-            else convert_pps_custom_schedule(state)
-        ),
-    },
-    "df": {
-        # Silent-mode schedule (live-confirmed vs app)
-        BYTES: {
-            "00": {
-                NAME: "silent_mode_switch",  # 0/1
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "01": {
-                NAME: "silent_mode_weekdays",  # Bitmask: 0:sun:sat:fri:thu:wed:tue:mon
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "02": {
-                NAME: "silent_mode_start_minutes",  # start, minutes of day (u16 LE)
-                TYPE: DeviceHexDataTypes.sile.value,
-                SIGNED: False,
-            },
-            "04": {
-                NAME: "silent_mode_end_minutes",  # end, minutes of day (u16 LE)
-                TYPE: DeviceHexDataTypes.sile.value,
-                SIGNED: False,
-            },
-        }
-    },
     "f0": {
+        **_AS220_0421["f0"],
         BYTES: {
+            **_AS220_0421["f0"][BYTES],
             "00": {
                 NAME: "unknown_f0.00?",  # 0x10 with the AC output on at 120 V, 0 unloaded and in the 240 V state - not the ac_output_power_switch mirror (a7 byte 0 reads 0/1/2), unidentified
                 TYPE: DeviceHexDataTypes.ui.value,
             },
         }
     },
-    # "da": # Field used for screen schedule and theme settings, not supported on device
-    "f9": {
-        BYTES: {
-            "00": {
-                NAME: "sw_version",
-                TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
-                REVERSED: True,
-            },
-            "24": {
-                NAME: "hw_version",
-                TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
-                REVERSED: True,
-            },
-        }
-    },
-    "fd": {  # app transactionId: 13-digit ms-epoch ASCII of last request, persistent across messages
-        NAME: "transaction_id",
-        TYPE: DeviceHexDataTypes.str.value,
-    },
-    "fe": {NAME: "msg_timestamp"},
 }
 
 
@@ -7576,7 +7324,6 @@ SOLIXMQTTMAP: Final[dict] = {
     # Off/120V/240V instead of binary). The AS220 backup
     # controls (005e group, 0090 backup_soc/pps_usage_mode) are refused by S5000 firmware
     # 1.0.3.6 (005e answers ack status 04, 0090 never answers), so they are not mapped.
-    # Per-command frame evidence: docs/S5000_AS510_MQTT_Payload_Spec.md
     "AS510": {
         "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
         "0093": {
@@ -7664,7 +7411,7 @@ SOLIXMQTTMAP: Final[dict] = {
                 SolixMqttCommands.device_timeout_minutes,  # field a6
                 SolixMqttCommands.port_memory_switch,  # field a8
                 SolixMqttCommands.soc_limits,  # field aa, ab
-                SolixMqttCommands.backup_reserve,  # field ad, ae
+                SolixMqttCommands.backup_soc,  # field ad, ae
                 SolixMqttCommands.outage_alert_switch,  # field b0
             ],
             SolixMqttCommands.display_switch: CMD_COMMON_V2
@@ -7694,9 +7441,25 @@ SOLIXMQTTMAP: Final[dict] = {
             # Contains fields aa ab for the limits
             # aa = max_soc: 80, 85, 90, 95, 100 %
             # ab = min_soc: 1, 5, 10, 15, 20 %
-            SolixMqttCommands.backup_reserve: CMD_BACKUP_RESERVE_V2,
-            # ad = backup reserve level in %, ae = backup reserve switch (the app always
-            # writes both together); both mirror into 0421/0900 tag a4 key 30/31
+            # ad = reserve level in %, ae = enable switch; the App always writes both
+            # together and both mirror into 0421/0900 tag a4 key 30/31. Reuses the PPS
+            # backup_soc command, mapped to the 0103 field positions of this model.
+            SolixMqttCommands.backup_soc: CMD_COMMON_V2
+            | {
+                "ad": {
+                    NAME: "set_backup_soc",  # reserve level in %, device default 20
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "backup_soc",
+                    VALUE_MIN: 1,
+                    VALUE_MAX: 100,
+                    VALUE_DEFAULT: 20,
+                },
+                "ae": CMD_SWITCH["a2"]
+                | {
+                    NAME: "set_backup_soc_switch",  # Disabled (0) or Enabled (1)
+                    STATE_NAME: "backup_soc_switch",  # mirrors a4 byte 31 bit0
+                },
+            },
             SolixMqttCommands.outage_alert_switch: CMD_OUTAGE_ALERT_SWITCH_V2,
             # b0 = grid outage alert switch, mirrored in a4 key 31 bit1
         },

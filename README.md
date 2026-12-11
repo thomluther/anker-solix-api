@@ -41,7 +41,6 @@ This is an experimental Python library for Anker Solix Power devices (Solarbank,
      * [MQTT Monitor key menu](#mqtt-monitor-key-menu)
      * [Command line options for mqtt_monitor tool](#command-line-options-for-mqtt_monitor-tool)
    * [energy_csv.py](#energy_csvpy)
-   * [mqtt_payload_probe.py](#mqtt_payload_probepy)
 1. **[Contributing](#contributing)**
 1. **[Acknowledgements / Credits / Additional resources](#acknowledgements--credits--additional-resources)**
 1. **[Showing Your Appreciation](#showing-your-appreciation)**
@@ -696,19 +695,6 @@ Therefore, large range queries of multiple weeks with daily totals may therefore
 > [!TIP]
 > This tool becomes obsolete with the Energy Export capability that was built into the mobile App. Use the official export function preferably, which will also contain a daily breakdown per tracked energy type in your system.
 
-
-## mqtt_payload_probe.py
-
-```shell
-poetry run python ./mqtt_payload_probe.py
-```
-
-Support tool to describe the MQTT payloads of a device model that is not documented in the library yet. It records every received message with the complete field breakdown to a jsonl file, logs each value change of the merged device status, and executes library-composed commands that are listed in an inbox file. This allows comparing a command composed by the library with the payload the mobile App published for the same control, byte by byte, and to verify the ack status and the telemetry reflection of every control. The captured field layout is the input for the model description in mqttmap.py, see [docs/S5000_AS510_MQTT_Payload_Spec.md](docs/S5000_AS510_MQTT_Payload_Spec.md) for an example of the resulting documentation.
-
-The output paths can be overridden with the environment variables `MQTT_PROBE_CAPTURE`, `MQTT_PROBE_CHANGES`, `MQTT_PROBE_INBOX`, `MQTT_PROBE_INBOX_RESULT` and `MQTT_PROBE_NOTES`. Unit serials are masked in every written line, both as text and hex-encoded inside frame payloads, so a capture can be shared without exposing a device; set `MQTT_PROBE_MASK_SN=0` to record them verbatim.
-
-> [!NOTE]
-> The inbox commands are executed on the real device. Only list controls that are expected to be available on the model, and restore every changed setting afterwards.
 
 # Contributing
 
