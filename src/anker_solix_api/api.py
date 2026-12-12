@@ -12,6 +12,7 @@ from aiohttp import ClientSession
 
 from .apibase import AnkerSolixBaseApi
 from .apitypes import (
+    API_CHARGING_ENDPOINTS,
     API_ENDPOINTS,
     API_FILEPREFIXES,
     PowerdockStatus,
@@ -2957,3 +2958,141 @@ class AnkerSolixApi(AnkerSolixBaseApi):
         return await self.get_device_pv_total_statistics(
             deviceSn=deviceSn, fromFile=toFile
         )
+
+    async def get_ems_mode(self, deviceSn: str, fromFile: bool = False) -> dict:
+        """Get the EMS (Energy Management System) mode configuration for a standalone PPS device.
+
+        Example data:
+        {"mode_type": 5, "sub_mode": {"battery_reserve": 0}, "use_time": [
+            {"start_time": "00:00", "end_time": "09:00", "type": 1},
+            {"start_time": "09:00", "end_time": "19:00", "type": 3},
+            {"start_time": "19:00", "end_time": "24:00", "type": 1}]}
+        }
+        """
+        data = {"identifier_id": deviceSn, "scenario_type": 1}
+        if fromFile:
+            resp = await self.apisession.loadFromFile(
+                Path(self.testDir())
+                / f"{API_FILEPREFIXES['get_ems_mode']}_{deviceSn}.json"
+            )
+        else:
+            resp = await self.apisession.request(
+                "post", API_ENDPOINTS["get_ems_mode"], json=data
+            )
+        return resp.get("data") or {}
+
+    async def set_ems_mode(
+        self,
+        deviceSn: str,
+        modeType: int,
+        subMode: dict,
+        useTime: list | None = None,
+        customRatePlanInfo: dict | None = None,
+        toFile: bool = False,
+    ) -> bool | dict:
+        """Set the EMS (Energy Management System) mode configuration for a standalone PPS device.
+
+        Mode types: 3=Custom rate plan, 5=Regular TOU schedule, 12=Standard
+        SubMode must contain battery_reserve (int, 0-100).
+        For mode 3 (custom), customRatePlanInfo with custom_data_list is required.
+        For mode 5 (TOU), useTime with schedule slots is required.
+
+        Example input for mode 5:
+        {"identifier_id": "SN", "scenario_type": 1, "mode_type": 5,
+         "sub_mode": {"battery_reserve": 0},
+         "use_time": [{"start_time": "00:00", "end_time": "09:00", "type": 1}]}
+        """
+        # Validate parameters
+        if not isinstance(modeType, int) or modeType not in [3, 5, 12]:
+            return False
+        if not isinstance(subMode, dict):
+            return False
+        # Clamp battery_reserve to valid range
+        if not isinstance(subMode.get("battery_reserve"), int):
+            return False
+        subMode = subMode.copy()
+        subMode["battery_reserve"] = max(0, min(100, subMode["battery_reserve"]))
+        # Validate mode-specific requirements
+        if modeType == 3:
+            if not isinstance(customRatePlanInfo, dict) or not (
+                customRatePlanInfo.get("custom_data_list")
+            ):
+                return False
+        elif modeType == 5:
+            if not isinstance(useTime, list) or not useTime:
+                return False
+            # Validate each slot has required fields with correct types
+            for slot in useTime:
+                if not isinstance(slot, dict):
+                    return False
+                if not isinstance(slot.get("start_time"), str):
+                    return False
+                if not isinstance(slot.get("end_time"), str):
+                    return False
+                if not isinstance(slot.get("type"), int) or slot["type"] not in (1, 2, 3):
+                    return False
+        # Prepare payload
+        data = {
+            "identifier_id": deviceSn,
+            "scenario_type": 1,
+            "mode_type": modeType,
+            "sub_mode": subMode,
+        }
+        if modeType == 3 and customRatePlanInfo:
+            data["custom_rate_plan_info"] = customRatePlanInfo
+        elif modeType == 5 and useTime:
+            data["use_time"] = useTime
+        if toFile:
+            # Write updated response to file for testing purposes
+            if not await self.apisession.saveToFile(
+                Path(self.testDir())
+                / f"{API_FILEPREFIXES['set_ems_mode']}_modified_{deviceSn}.json",
+                data={"code": 0, "msg": "success!", "data": data},
+            ):
+                return False
+        else:
+            # Make the Api call and check for return code
+            code = (
+                await self.apisession.request(
+                    "post", API_ENDPOINTS["set_ems_mode"], json=data
+                )
+            ).get("code")
+            if not isinstance(code, int) or int(code) != 0:
+                return False
+        # Return refreshed data
+        return await self.get_ems_mode(deviceSn=deviceSn, fromFile=toFile)
+
+    async def enable_storm_guard(self, deviceSn: str) -> bool:
+        """Enable storm guard (auto disaster protection) for a standalone device.
+
+        Note: This is write-only; there is no GET readback for storm guard status.
+        Returns True if the request succeeded, False otherwise.
+        """
+        data = {"identifier_id": deviceSn, "type": 1}
+        code = (
+            await self.apisession.request(
+                "post",
+                API_CHARGING_ENDPOINTS["set_site_device_disaster"],
+                json=data,
+            )
+        ).get("code")
+        return isinstance(code, int) and code == 0
+
+    async def get_device_location(self, deviceSn: str, fromFile: bool = False) -> dict:
+        """Get the location data for a standalone device.
+
+        Example data:
+        {"identifier_location": {"latitude": 0.0, "longitude": 0.0},
+         "default_location": {"latitude": 0.0, "longitude": 0.0}}
+        """
+        data = {"identifier_id": deviceSn, "identifier_type": 1, "business_type": 1}
+        if fromFile:
+            resp = await self.apisession.loadFromFile(
+                Path(self.testDir())
+                / f"{API_FILEPREFIXES['location_get']}_{deviceSn}.json"
+            )
+        else:
+            resp = await self.apisession.request(
+                "post", API_CHARGING_ENDPOINTS["location_get"], json=data
+            )
+        return resp.get("data") or {}
