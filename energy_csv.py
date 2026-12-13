@@ -96,6 +96,7 @@ async def main() -> bool:
             for site_id, site in myapi.sites.items():
                 site_name = (site.get("site_info") or {}).get("site_name") or ""
                 site_type = site.get("site_type", "")
+                power_site_type = int(site.get("power_site_type", 0))
                 powerpanel = bool(
                     myapi.powerpanelApi and site_id in myapi.powerpanelApi.sites
                 )
@@ -104,7 +105,8 @@ async def main() -> bool:
                     str(site_id).startswith(SolixDeviceType.VIRTUAL.value)
                     and site.get("solar_list")
                 )
-                CONSOLE.info("\nFound site '%s' ID: %s", site_name, site_id)
+                power_v2 = bool(power_site_type >= 15)
+                CONSOLE.info("\nFound site '%s' ID: %s", Color.CYAN + site_name + Color.OFF, Color.CYAN + site_id + Color.OFF)
                 CONSOLE.info(
                     "Site type %s: %s",
                     (site.get("site_info") or {}).get("power_site_type", "??"),
@@ -213,6 +215,21 @@ async def main() -> bool:
                         deviceSn=site_id.split("-")[1],
                         startDay=startday,
                         numDays=numdays,
+                        showProgress=True,
+                        fromFile=use_file,
+                    )
+                elif power_v2:
+                    data = await myapi.energy_v2_daily(
+                        siteId=site_id,
+                        startDay=startday,
+                        numDays=numdays,
+                        dayTotals=daytotals,
+                        # include all possible energy stats per site
+                        devTypes={
+                            SolixDeviceType.SOLARBANK.value,
+                            SolixDeviceType.SMARTMETER.value,
+                            SolixDeviceType.COMBINER_BOX.value,
+                        },
                         showProgress=True,
                         fromFile=use_file,
                     )

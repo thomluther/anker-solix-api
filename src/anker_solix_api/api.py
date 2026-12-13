@@ -76,6 +76,8 @@ class AnkerSolixApi(AnkerSolixBaseApi):
         device_pv_energy_daily,
         energy_analysis,
         energy_daily,
+        energy_v2_analysis,
+        energy_v2_daily,
         get_device_charge_order_stats,
         get_device_energy_offset,
         get_device_pv_statistics,
@@ -260,6 +262,7 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                         "relate_type",
                         "intgr_device",
                         "feature_switch",
+                        "function_switch",
                         "pv_name",
                         "pv_power",
                         "group_info",
@@ -280,7 +283,7 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                             ):
                                 # mark power limit option as Auto if empty like in app
                                 device[key] = value or ["Auto"]
-                        elif key == "feature_switch":
+                        elif key in ["feature_switch", "function_switch"]:
                             # keep existing features, just update with new features provided
                             device[key] = (device.get(key) or {}) | (value or {})
                         elif key == "relate_type":
@@ -511,7 +514,17 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                         # convert branch list into mapping for proper merge of MQTT data
                         circuits = device.get("circuits") or {}
                         for branch in value:
-                            circuits[branch.get("id", "")] = branch
+                            idx = branch.get("id", 0)
+                            if (merge := branch.get("merge_branche")) == 2:
+                                # first of 2 merged branches
+                                peers = [idx + 1]
+                            elif merge == 1:
+                                # last of 2 merged branches
+                                peers = [idx - 1]
+                            elif merge == 0:
+                                # single branch
+                                peers = []
+                            circuits[str(idx)] = branch | {"peers": peers}
                         device["circuits"] = circuits
                     # solarbank info shows the load preset per device, which is identical to device parallel_home_load for 2 solarbanks, or current homeload for single solarbank
                     elif key in ["set_load_power", "parallel_home_load"] and value:

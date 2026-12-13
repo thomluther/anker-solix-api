@@ -193,6 +193,7 @@ class SolixMqttCommands:
     sb_usage_mode: str = "sb_usage_mode"  # Not supported, uses various field patterns per mode with same command message
     sb_3rd_party_pv_switch: str = "sb_3rd_party_pv_switch"  # Driven through cloud
     sb_ev_charger_switch: str = "sb_ev_charger_switch"  # Driven through cloud
+    sb_offgrid_sensitivity: str = "sb_offgrid_sensitivity"
     plug_schedule: str = "plug_schedule"
     plug_delayed_toggle: str = "plug_delayed_toggle"
     device_switch: str = "device_switch"
@@ -1026,6 +1027,18 @@ CMD_SB_EV_CHARGER_SWITCH = CMD_COMMON | {
     | {
         NAME: "set_ev_charger_switch",  # Off (0), On (1)
         STATE_NAME: "ev_charger_switch",
+    },
+}
+
+CMD_SB_OFFGRID_SENSITIVITY = CMD_COMMON | {
+    # Command: Switch the offgrid sensitivity
+    COMMAND_NAME: SolixMqttCommands.sb_offgrid_sensitivity,
+    "a2": {
+        NAME: "set_offgrid_sensitivity_mode",  # high (0), low (1)
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "offgrid_sensitivity_mode",
+        VALUE_OPTIONS: {"high": 0, "low": 1},
+        VALUE_STATE: "offgrid_sensitivity_mode",
     },
 }
 

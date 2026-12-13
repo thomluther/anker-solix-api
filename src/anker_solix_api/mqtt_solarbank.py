@@ -55,6 +55,8 @@ FEATURES = {
     SolixMqttCommands.circuit_priority: MODELS,
     SolixMqttCommands.hb_power_limits: MODELS,
     SolixMqttCommands.ac_socket_always_on_switch: MODELS,
+    # Home Backup commands
+    SolixMqttCommands.sb_offgrid_sensitivity: MODELS,
 }
 
 
@@ -149,7 +151,7 @@ class SolixMqttDeviceSolarbank(SolixMqttDevice):
 
         Args:
             circuit: Number of the physical circuit 1-12, e.g. "1"
-            priority: Name or value of the priority, 1="must_have", 2="nice_to_have"
+            priority: Name or value of the priority, 1="must_have", 2="nice_to_have", 3="not_required"
 
         Returns:
             dict: New circuit setup if successful, None otherwise

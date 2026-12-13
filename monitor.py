@@ -994,7 +994,10 @@ class AnkerSolixApiMonitor:
                         f"{'Grid Power':<{col1}}: {m1 and (c or cm)}{m1 or '----':>4} {unit:<{col2 - 5}}{co} "
                         f"{'AC Home Pwr':<{col3}}: {m2 and (c or cm)}{m2 or '----':>4} {unit}{co}"
                     )
-                if m1 := cm and mqtt.get("battery_soc_total", ""):
+                m1 = (cm and mqtt.get("battery_soc_total", "")) or dev.get(
+                    "battery_soc"
+                )
+                if m1:
                     CONSOLE.info(
                         f"{'Battery SoC Tot':<{col1}}: {m1 and (c or cm)}{m1 or '---':>4} {'%':<{col2 - 5}}{co} "
                         f"{'Max Load Legal':<{col3}}: {details.get('legal_power_limit') or '----':>4} {unit}{co}"
@@ -1017,11 +1020,24 @@ class AnkerSolixApiMonitor:
                         f"{'PV Tot / Extern':<{col1}}:{m1 and (c or cm)}{m1 or '----':>5} {unit} /{m3 or '----':>5} {unit:<{col2 - 14}}{co} "
                         f"{'Bat Power Total':<{col3}}:{m2 and (c or cm)}{m2 or '----':>5} {unit}{co}"
                     )
+                m1 = ((c or cm) and mqtt.get("bat_charge_power", "")) or dev.get(
+                    "bat_charge_power", ""
+                )
+                m2 = ((c or cm) and mqtt.get("bat_discharge_power", "")) or dev.get(
+                    "bat_discharge_power", ""
+                )
+                m3 = cm and mqtt.get("charged_energy", "")
+                m4 = cm and mqtt.get("discharged_energy", "")
+                if m1 or m2 or m3 or m4:
+                    CONSOLE.info(
+                        f"{'Battery Charge':<{col1}}: {m1 and (c or cm)}{m1 or '---':>4} {unit}{m3 and (c or cm)}{(' (' + m3 + ' kWh)') if m3 else '':<{col2 - 6}}{co} "
+                        f"{'Battery Dischrg':<{col3}}: {m2 and (c or cm)}{m2 or '---':>4} {unit}{m4 and (c or cm)}{(' (' + m4 + ' kWh)') if m4 else ''}{co}"
+                    )
                 m1 = cm and mqtt.get("generator_power", "")
                 m2 = cm and mqtt.get("generator_plug_status", "")
                 if m1 or str(m2):
                     CONSOLE.info(
-                        f"{'Generator Power':<{col1}}: {m1 and (c or cm)}{m1 or '----':>5} {unit:<{col2 - 5}}{co} "
+                        f"{'Generator Power':<{col1}}: {m1 and (c or cm)}{m1 or '----':>5} {unit:<{col2 - 6}}{co} "
                         f"{'Generator Plug':<{col3}}: {str(m2) and (c or cm)}{('Connected' if m2 == 1 else 'Disconnected' if m2 == 0 else 'Unknown')} ({'-' if not m2 else str(m2)}){co}"
                     )
                 for i in range(1, 7):
@@ -1074,30 +1090,77 @@ class AnkerSolixApiMonitor:
                             )
                     else:
                         break
+                dev_circuits = dev.get("circuits", {})
                 m1 = cm and mqtt.get("home_demand_circuit_total", "")
                 m2 = cm and mqtt.get("home_demand_other", "")
-                if m1 or m2:
+                if dev_circuits or m1 or m2:
                     CONSOLE.info(
                         f"{'Circuit Total':<{col1}}: {m1 and (c or cm)}{m1 or '----':>4} {unit:<{col2 - 5}}{co} "
-                        f"{'Home Other Load':<{col3}}: {m2 and (c or cm)}{m2 or '----':>4} {unit}{co}"
+                        f"{'Home Other Load':<{col3}}: {m2 and (c or cm)}{m2 or dev.get('other_load_power', '').rstrip('.0') or '----':>4} {unit}{co}"
                     )
                 circuits = cm and mqtt.get("circuit_setup", {})
                 for i in range(1, 13, 2):
-                    m1 = cm and mqtt.get(f"home_demand_circuit_{i:02d}", "")
-                    m2 = cm and mqtt.get(f"home_demand_circuit_{i + 1:02d}", "")
-                    if m1 or m2:
-                        m3 = str(circuits.get(f"{i:02d}", {}).get("priority", ""))
-                        m4 = str(circuits.get(f"{i + 1:02d}", {}).get("priority", ""))
-                        m7 = str(circuits.get(f"{i:02d}", {}).get("id", ""))
-                        m8 = str(circuits.get(f"{i + 1:02d}", {}).get("id", ""))
-                        m5 = mqtt.get(f"peers_circuit_{i:02d}", [])
-                        m6 = mqtt.get(f"peers_circuit_{i + 1:02d}", [])
+                    m1 = (
+                        cm and mqtt.get(f"home_demand_circuit_{i:02d}", "")
+                    ) or dev_circuits.get(str(i), {}).get("power", "")
+                    m2 = (
+                        cm and mqtt.get(f"home_demand_circuit_{i + 1:02d}", "")
+                    ) or dev_circuits.get(str(i + 1), {}).get("power", "")
+                    if dev_circuits or m1 or m2:
+                        m3 = (
+                            cm and str(circuits.get(f"{i:02d}", {}).get("priority", ""))
+                        ) or str(dev_circuits.get(f"{i}", {}).get("type", ""))
+                        m4 = (
+                            cm
+                            and str(
+                                circuits.get(f"{i + 1:02d}", {}).get("priority", "")
+                            )
+                        ) or str(dev_circuits.get(f"{i + 1}", {}).get("type", ""))
+                        m7 = (
+                            cm and str(circuits.get(f"{i:02d}", {}).get("id", ""))
+                        ) or str(dev_circuits.get(f"{i}", {}).get("index", ""))
+                        m8 = (
+                            cm and str(circuits.get(f"{i + 1:02d}", {}).get("id", ""))
+                        ) or str(dev_circuits.get(f"{i + 1}", {}).get("index", ""))
+                        m5 = (
+                            cm and mqtt.get(f"peers_circuit_{i:02d}", [])
+                        ) or dev_circuits.get(f"{i}", {}).get("peers", [])
+                        m6 = (
+                            cm and mqtt.get(f"peers_circuit_{i + 1:02d}", [])
+                        ) or dev_circuits.get(f"{i + 1}", {}).get("peers", [])
                         CONSOLE.info(
-                            f"{'Pwr Circ. ' + '-'.join(map(str, [i, *m5])):<{col1}}: {m1 and (c or cm)}{m1 or '----':>4} {unit} (Prio/ID: {(m3 or '--') + '/' + (m7 or '--') + ')':<{col2 - 17}}{co} "
-                            f"{'Pwr Circ. ' + '-'.join(map(str, [i + 1, *m6])):<{col3}}: {m2 and (c or cm)}{m2 or '----':>4} {unit} (Prio/ID: {(m4 or '--') + '/' + (m8 or '--')}){co}"
+                            f"{'Pwr Circ. ' + '-'.join(map(str, [i, *m5])):<{col1}}: {m1 and (c or cm)}{(m1 or '----') if dev_circuits.get(str(i), {}).get('merge_branche') != 1 else '----':>4} {unit} (Prio/ID: {(m3 or '--') + '/' + (m7 or '--') + ')':<{col2 - 17}}{co} "
+                            f"{'Pwr Circ. ' + '-'.join(map(str, [i + 1, *m6])):<{col3}}: {m2 and (c or cm)}{(m2 or '----') if dev_circuits.get(str(i + 1), {}).get('merge_branche') != 1 else '----':>4} {unit} (Prio/ID: {(m4 or '--') + '/' + (m8 or '--')}){co}"
                         )
+                        if dev_circuits:
+                            m1 = dev_circuits.get(f"{i}", {}).get("name", "")
+                            m2 = dev_circuits.get(f"{i + 1}", {}).get("name", "")
+                            m3 = dev_circuits.get(f"{i}", {}).get("remark", "")
+                            m4 = dev_circuits.get(f"{i + 1}", {}).get("remark", "")
+                            CONSOLE.info(
+                                f"{'Name Circ. ' + '-'.join(map(str, [i, *m5])):<{col1}}: {m1 and c}{(m1 or '-') + ' / ' + (m3 or '-'):<{col2}}{co} "
+                                f"{'Name Circ. ' + '-'.join(map(str, [i + 1, *m6])):<{col3}}: {m2 and c}{(m2 or '-') + ' / ' + (m4 or '-')}{co}"
+                            )
                     else:
                         break
+                m1 = cm and str(mqtt.get("must_have_remaining_minutes", ""))
+                m2 = cm and str(mqtt.get("nice_to_have_remaining_minutes", ""))
+                m1 = timedelta(minutes=int(m1)) if m1.isdigit() else ""
+                m2 = timedelta(minutes=int(m2)) if m2.isdigit() else ""
+                if m1 or m2:
+                    CONSOLE.info(
+                        f"{'MH Remain':<{col1}}: {str(m1) and (c or cm)}{str(m1) or '--:--:--':<{col2}}{co} "
+                        f"{'NTH Remain':<{col3}}: {str(m2) and (c or cm)}{str(m2) or '--:--:--'}{co}"
+                    )
+                m1 = (cm and str(mqtt.get("low_backup_soc", ""))) or dev.get(
+                    "branch_conf_soc", ""
+                )
+                m2 = dev.get("ats_load_power", "")
+                if m1 or m2:
+                    CONSOLE.info(
+                        f"{'Circ. Prio SOC':<{col1}}: {m1 and (c or cm)}{m1 or '---':>4} {'%':<{col2 - 5}}{co} "
+                        f"{'ATS Load Power':<{col3}}: {m2 and (c or cm)}{m2 or '----':>4} {unit}{co}"
+                    )
                 if aiems := (dev.get("schedule") or {}).get("ai_ems") or {}:
                     status = aiems.get("status")
                     CONSOLE.info(
@@ -1328,7 +1391,7 @@ class AnkerSolixApiMonitor:
                     name1 = names.get("micro_inverter_name") or ""
                     CONSOLE.info(
                         f"{'Inverter Power':<{col1}}: {dev.get('micro_inverter_power') or '---':>4} {unit + (' (' + name1 + ')' if name1 else ''):<{col2 - 5}} "
-                        f"{'Heating Power':<{col3}}: {m2 and c}{m2 or dev.get('pei_heating_power') or '---':>4} {unit}{m4 and (c or cm)}{((' (' + m4 + ' kWh)') if m4 else '')}{co}"
+                        f"{'Heating Power':<{col3}}: {m2 and c}{m2 or dev.get('pei_heating_power', '').rstrip('.0') or '---':>4} {unit}{m4 and (c or cm)}{((' (' + m4 + ' kWh)') if m4 else '')}{co}"
                     )
                 if "micro_inverter_power_limit" in dev:
                     CONSOLE.info(
@@ -2854,7 +2917,7 @@ class AnkerSolixApiMonitor:
                 )
                 if len(totals := site.get("statistics") or []) >= 3:
                     CONSOLE.info(
-                        f"{'Total Produced':<{col1}}: {totals[0].get('total', '---.--'):>6} {str(totals[0].get('unit', '')).upper():<{col2 - 8}}  "
+                        f"{'Total Produced':<{col1}}: {totals[0].get('total', '----.--'):>7} {str(totals[0].get('unit', '')).upper():<{col2 - 9}}  "
                         f"{'Carbon Saved':<{col3}}: {totals[1].get('total', '---.--'):>6} {str(totals[1].get('unit', '')).upper()}"
                     )
                     if co2 := details.get("co2_ranking") or {}:
@@ -2872,11 +2935,12 @@ class AnkerSolixApiMonitor:
                     )
                     unit = details.get("site_price_unit") or ""
                     CONSOLE.info(
-                        f"{'Max Savings':<{col1}}: {totals[2].get('total', '---.--'):>6} {totals[2].get('unit', ''):<{col2 - 8}}  "
+                        f"{'Max Savings':<{col1}}: {totals[2].get('total', '----.--'):>7} {totals[2].get('unit', ''):<{col2 - 9}}  "
                         f"{'Price kWh':<{col3}}: {price:>6} {unit} (Fix)"
                     )
-                if ai_profits := site.get("aiems_profit"):
-                    unit = ai_profits.get("unit") or ""
+                if (ai_profits := site.get("aiems_profit")) and (
+                    unit := ai_profits.get("unit") or ""
+                ):
                     CONSOLE.info(
                         f"{'AI Savings':<{col1}}: {ai_profits.get('aiems_profit_total', '---.--'):>6} {unit:<{col2 - 8}}  "
                         f"{'AI Advantage':<{col3}}: {ai_profits.get('aiems_self_use_diff', '---.--'):>6} {unit} ({ai_profits.get('percentage', '---.--')} %)"
@@ -3109,6 +3173,22 @@ class AnkerSolixApiMonitor:
                                     f"{'-' + key:<{col1}}: {t or '-.--':>6} {unit:<{col2 - 7}} "
                                     f"{'-' + key:<{col3}}: {y or '-.--':>6} {unit}"
                                 )
+                    if value := today.get("generator_to_battery"):
+                        CONSOLE.info(
+                            f"{'Chrg. Generator':<{col1}}: {value or '-.--':>6} {unit:<{col2 - 7}} "
+                            f"{'Chrg. Generator':<{col3}}: {yesterday.get('generator_to_battery') or '-.--':>6} {unit}"
+                        )
+                        for key, item in dev_energies.items():
+                            if t := (item.get("today") or {}).get(
+                                "generator_to_battery"
+                            ):
+                                y = (item.get("last_period") or {}).get(
+                                    "generator_to_battery"
+                                )
+                                CONSOLE.info(
+                                    f"{'-' + key:<{col1}}: {t or '-.--':>6} {unit:<{col2 - 7}} "
+                                    f"{'-' + key:<{col3}}: {y or '-.--':>6} {unit}"
+                                )
                     if m1 := c and mqtt.get("grid_discharged_today", ""):
                         m1 = f"{float(m1):.2f}"
                     if value := today.get("battery_to_grid") or m1:
@@ -3185,6 +3265,22 @@ class AnkerSolixApiMonitor:
                                     f"{'-' + key:<{col1}}: {t or '-.--':>6} {unit:<{col2 - 7}} "
                                     f"{'-' + key:<{col3}}: {y or '-.--':>6} {unit}"
                                 )
+                    if value := today.get("3rd_party_pv_to_home"):
+                        CONSOLE.info(
+                            f"{'Ext PV Usage':<{col1}}: {value or '-.--':>6} {unit:<{col2 - 7}} "
+                            f"{'Ext PV Usage':<{col3}}: {yesterday.get('3rd_party_pv_to_home') or '-.--':>6} {unit}"
+                        )
+                        for key, item in dev_energies.items():
+                            if t := (item.get("today") or {}).get(
+                                "3rd_party_pv_to_home"
+                            ):
+                                y = (item.get("last_period") or {}).get(
+                                    "3rd_party_pv_to_home"
+                                )
+                                CONSOLE.info(
+                                    f"{'-' + key:<{col1}}: {t or '-.--':>6} {unit:<{col2 - 7}} "
+                                    f"{'-' + key:<{col3}}: {y or '-.--':>6} {unit}"
+                                )
                     if m1 := c and mqtt.get("battery_consumption_today", ""):
                         m1 = f"{float(m1):.2f}"
                     if value := today.get("battery_to_home") or m1:
@@ -3201,14 +3297,28 @@ class AnkerSolixApiMonitor:
                                     f"{'-' + key:<{col1}}: {t or '-.--':>6} {unit:<{col2 - 7}} "
                                     f"{'-' + key:<{col3}}: {y or '-.--':>6} {unit}"
                                 )
-                    if value := today.get("ev_charge") or m1:
+                    if value := today.get("ev_charge"):
                         CONSOLE.info(
-                            f"{'EV Charge Usage':<{col1}}: {m1 and c}{m1 or value or '-.--':>6} {unit:<{col2 - 7}}{co} "
+                            f"{'EV Charge Usage':<{col1}}: {value or '-.--':>6} {unit:<{col2 - 7}} "
                             f"{'EV Charge Usage':<{col3}}: {yesterday.get('ev_charge') or '-.--':>6} {unit}"
                         )
                         for key, item in dev_energies.items():
                             if t := (item.get("today") or {}).get("ev_charge"):
                                 y = (item.get("last_period") or {}).get("ev_charge")
+                                CONSOLE.info(
+                                    f"{'-' + key:<{col1}}: {t or '-.--':>6} {unit:<{col2 - 7}} "
+                                    f"{'-' + key:<{col3}}: {y or '-.--':>6} {unit}"
+                                )
+                    if value := today.get("generator_to_home"):
+                        CONSOLE.info(
+                            f"{'Generator Usage':<{col1}}: {value or '-.--':>6} {unit:<{col2 - 7}} "
+                            f"{'Generator Usage':<{col3}}: {yesterday.get('generator_to_home') or '-.--':>6} {unit}"
+                        )
+                        for key, item in dev_energies.items():
+                            if t := (item.get("today") or {}).get("generator_to_home"):
+                                y = (item.get("last_period") or {}).get(
+                                    "generator_to_home"
+                                )
                                 CONSOLE.info(
                                     f"{'-' + key:<{col1}}: {t or '-.--':>6} {unit:<{col2 - 7}} "
                                     f"{'-' + key:<{col3}}: {y or '-.--':>6} {unit}"
@@ -3223,6 +3333,20 @@ class AnkerSolixApiMonitor:
                         for key, item in dev_energies.items():
                             if t := (item.get("today") or {}).get("grid_to_home"):
                                 y = (item.get("last_period") or {}).get("grid_to_home")
+                                CONSOLE.info(
+                                    f"{'-' + key:<{col1}}: {t or '-.--':>6} {unit:<{col2 - 7}} "
+                                    f"{'-' + key:<{col3}}: {y or '-.--':>6} {unit}"
+                                )
+                    if value := today.get("other_load_total"):
+                        CONSOLE.info(
+                            f"{'Other Load':<{col1}}: {value or '-.--':>6} {unit:<{col2 - 7}} "
+                            f"{'Other Load':<{col3}}: {yesterday.get('other_load_total') or '-.--':>6} {unit}"
+                        )
+                        for key, item in dev_energies.items():
+                            if t := (item.get("today") or {}).get("other_load_total"):
+                                y = (item.get("last_period") or {}).get(
+                                    "other_load_total"
+                                )
                                 CONSOLE.info(
                                     f"{'-' + key:<{col1}}: {t or '-.--':>6} {unit:<{col2 - 7}} "
                                     f"{'-' + key:<{col3}}: {y or '-.--':>6} {unit}"

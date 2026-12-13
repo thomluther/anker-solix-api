@@ -172,8 +172,11 @@ def print_field_values(
         for key, value in ((k, v) for d in [dev, e_dev] for k, v in d.items()):
             if key == "embedded":
                 e_idx = len(e_dev)
-                if not (e_tab := len(fields) == 0):
-                    # fill up fields to print row
+                if e_idx == 0:
+                    # print the empty field and no embedded values
+                    fields.append((key, value))
+                elif not (e_tab := len(fields) == 0):
+                    # fill up fields to print row before printing embedded values
                     fields.append(("", ""))
             elif key != "topics":
                 # convert timestamps to readable data and time for printout
@@ -217,7 +220,7 @@ def print_field_values(
                 if e_idx > 0 and e_tab:
                     e_idx -= 2
             if embedded and len(fields) == 0:
-                if e_idx == len(e_dev):
+                if e_idx and e_idx == len(e_dev):
                     output += f"  {Color.CYAN}Embedded Device data:  {dev.get('sn', ''):-^55}{Color.OFF}\n"
                     e_tab = True
                 elif e_idx <= 0:

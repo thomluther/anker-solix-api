@@ -936,6 +936,527 @@ async def energy_daily(  # noqa: C901
     return table
 
 
+async def energy_v2_daily(  # noqa: C901
+    self: AnkerSolixApi,
+    siteId: str,
+    startDay: datetime | None = None,
+    numDays: int = 1,
+    dayTotals: bool = False,
+    devTypes: set | None = None,
+    fromFile: bool = False,
+    showProgress: bool = False,
+) -> dict:
+    """Fetch daily V2 Energy data for given interval and provide it in a table format dictionary.
+
+    Energy data will be queried for devtypes 'solarbank', 'home_backup, 'combiner_box, 'smartmeter'.
+    The number of queries is optimized if dayTotals is True
+    Example:
+    {"2023-09-29": {"date": "2023-09-29", "solar_production": "1.21", "battery_discharge": "0.47", "battery_charge": "0.56"},
+     "2023-09-30": {"date": "2023-09-30", "solar_production": "3.07", "battery_discharge": "1.06", "battery_charge": "1.39"}}
+    """
+    table = {}
+    today = datetime.combine(datetime.now(), datetime.min.time()).astimezone()
+    if not devTypes or not isinstance(devTypes, set):
+        devTypes = set()
+    if not isinstance(startDay, datetime):
+        startDay = today
+    startDay = startDay.astimezone()
+    future = today + timedelta(days=7)
+    # check daily range and limit to 1 year max and avoid future days in more than 1 week
+    if startDay > future:
+        startDay = future
+        numDays = 1
+    elif (startDay + timedelta(days=numDays)) > future:
+        numDays = (future - startDay).days + 1
+    numDays = min(366, max(1, numDays))
+    site = self.sites.get(siteId) or {}
+    other_pv = bool(
+        (functions := (site.get("function_switch") or {})).get(
+            "third_party_pv_connected"
+        )
+    )
+    generator = bool(functions.get("diesel_connected"))
+    other_generator = bool(functions.get("third_party_diesel_connected"))
+    # first get solarbank export
+    if devTypes & {
+        SolixDeviceType.SOLARBANK.value,
+        SolixDeviceType.HOME_BACKUP.value,
+        SolixDeviceType.COMBINER_BOX.value,
+    } and (
+        site.get("solarbank_info", {}).get("solarbank_list")
+        or site.get("home_backup_system_info", {}).get("solarbank_list")
+    ):
+        # get first data period from file or api
+        justify_daytotals = bool(dayTotals)
+        if fromFile:
+            resp = (
+                await self.apisession.loadFromFile(
+                    Path(self.testDir())
+                    / f"{API_FILEPREFIXES['v2_energy_solarbank']}_{siteId}.json"
+                )
+            ).get("data", {})
+        else:
+            resp = await self.energy_v2_analysis(
+                siteId=siteId,
+                rangeType="week",
+                startDay=startDay,
+                endDay=startDay
+                if justify_daytotals
+                else startDay + timedelta(days=numDays - 1),
+                devType="solarbank",
+            )
+        unit = resp.get("electricity_unit") or ""
+        t_unit = unit
+        for trend in ["bat_charge_trend", "bat_discharge_trend"]:
+            items = resp.get(trend) or []
+            # for file usage ensure that last item is used if today is included
+            start = (
+                len(items) - 1
+                if fromFile and datetime.now().astimezone().date() == startDay.date()
+                else 0
+            )
+            for idx, item in enumerate(items[start : start + numDays]):
+                if fromFile:
+                    daystr = (startDay + timedelta(days=idx)).strftime("%Y-%m-%d")
+                else:
+                    daystr = item.get("time")
+                if daystr:
+                    entry = table.get(daystr, {"date": daystr})
+                    # trend may be negative value although total is positive
+                    entry.update(
+                        {
+                            "date": daystr,
+                            "battery_discharge"
+                            if trend == "bat_discharge_trend"
+                            else "battery_charge": convertToKwh(
+                                val=str(item.get("value", "")).lstrip("-") or None,
+                                unit=unit,
+                            ),
+                        }
+                    )
+                    table.update({daystr: entry})
+        # If requested, make daily queries for given interval to get additional totals
+        if justify_daytotals and table:
+            for day in [
+                startDay + timedelta(days=x)
+                for x in range(min(len(items), numDays) if fromFile else numDays)
+            ]:
+                daystr = day.strftime("%Y-%m-%d")
+                entry = table.get(daystr, {"date": daystr})
+                # update response only for real requests if not first day which was already queried
+                if not fromFile and day != startDay:
+                    resp = await self.energy_v2_analysis(
+                        siteId=siteId,
+                        rangeType="week",
+                        startDay=day,
+                        endDay=day,
+                        devType="solarbank",
+                    )
+                # only use totals for single day queries
+                # all_values of today stay empty while nothing collected, sum up individuals if no value exists yet
+                val = None
+                if (generator or other_generator) and (
+                    val := convertToKwh(
+                        val=resp.get("all_diesel_to_bat_total"), unit=t_unit
+                    )
+                ) is None:
+                    # NOTE: disel is NO typo but json key
+                    val = (
+                        convertToKwh(val=str(float(v1) + float(v2)), unit=t_unit)
+                        if (v1 := resp.get("disel_to_bat_total"))
+                        and (v2 := resp.get("third_party_disel_to_bat_total"))
+                        else None
+                    )
+                entry.update(
+                    {
+                        "date": daystr,
+                        "battery_charge": convertToKwh(
+                            val=resp.get("bat_charge_total") or None, unit=t_unit
+                        ),
+                        "battery_discharge": convertToKwh(
+                            val=resp.get("bat_discharge_total") or None, unit=t_unit
+                        ),
+                        "battery_to_home": convertToKwh(
+                            val=resp.get("bat_to_home_total") or None, unit=t_unit
+                        ),
+                        "grid_to_battery": convertToKwh(
+                            val=resp.get("grid_to_bat_total") or None, unit=t_unit
+                        ),
+                        "generator_to_battery": val,
+                    }
+                )
+                table.update({daystr: entry})
+                if showProgress:
+                    self._logger.info(
+                        "Received api %s solarbank energy for %s",
+                        self.apisession.nickname,
+                        daystr,
+                    )
+        # Add total statistics to table if not included yet
+        if "statistics" not in table and (stats := resp.get("statistics")):
+            table["statistics"] = stats
+        if showProgress:
+            self._logger.info(
+                "Received api %s solarbank energy for period",
+                self.apisession.nickname,
+            )
+
+    # Get home usage energy types
+    if devTypes & {
+        SolixDeviceType.SOLARBANK.value,
+        SolixDeviceType.HOME_BACKUP.value,
+        SolixDeviceType.COMBINER_BOX.value,
+    }:
+        # get first data period from file or api
+        justify_daytotals = bool(dayTotals)
+        if fromFile:
+            resp = (
+                await self.apisession.loadFromFile(
+                    Path(self.testDir())
+                    / f"{API_FILEPREFIXES['v2_energy_home_usage']}_{siteId}.json"
+                )
+            ).get("data", {})
+        else:
+            resp = await self.energy_v2_analysis(
+                siteId=siteId,
+                rangeType="week",
+                startDay=startDay,
+                endDay=startDay
+                if justify_daytotals
+                else startDay + timedelta(days=numDays - 1),
+                devType="home_usage",
+            )
+        unit = resp.get("electricity_unit") or ""
+        t_unit = unit
+        items = resp.get("home_usage_trend") or []
+        # for file usage ensure that last item is used if today is included
+        start = (
+            len(items) - 1
+            if fromFile and datetime.now().astimezone().date() == startDay.date()
+            else 0
+        )
+        for idx, item in enumerate(items[start : start + numDays]):
+            if fromFile:
+                daystr = (startDay + timedelta(days=idx)).strftime("%Y-%m-%d")
+            else:
+                daystr = item.get("time")
+            if daystr:
+                entry = table.get(daystr, {"date": daystr})
+                entry.update(
+                    {
+                        "date": daystr,
+                        "home_usage": convertToKwh(
+                            val=item.get("value") or None, unit=unit
+                        ),
+                    }
+                )
+                table.update({daystr: entry})
+        # Home usage has Grid import and smart plug related totals for given interval. If requested, make daily queries for given interval
+        if justify_daytotals and table:
+            for day in [
+                startDay + timedelta(days=x)
+                for x in range(min(len(items), numDays) if fromFile else numDays)
+            ]:
+                daystr = day.strftime("%Y-%m-%d")
+                entry = table.get(daystr, {"date": daystr})
+                # update response only for real requests if not first day which was already queried
+                if not fromFile and day != startDay:
+                    resp = await self.energy_v2_analysis(
+                        siteId=siteId,
+                        rangeType="week",
+                        startDay=day,
+                        endDay=day,
+                        devType="home_usage",
+                    )
+                # only use totals for single day queries
+                # all_values of today stay empty while nothing collected, sum up individuals if no value exists yet
+                val = None
+                if (generator or other_generator) and (
+                    val := convertToKwh(
+                        val=resp.get("all_diesel_to_home_total"), unit=t_unit
+                    )
+                ) is None:
+                    # NOTE: disel is NO typo but json key
+                    val = (
+                        convertToKwh(val=str(float(v1) + float(v2)), unit=t_unit)
+                        if (v1 := resp.get("disel_to_home_total"))
+                        and (v2 := resp.get("third_party_disel_to_home_total"))
+                        else None
+                    )
+                entry.update(
+                    {
+                        "date": daystr,
+                        "home_usage": convertToKwh(
+                            val=resp.get("home_usage_total") or None, unit=t_unit
+                        ),
+                        "grid_to_home": convertToKwh(
+                            val=resp.get("grid_to_home_total") or None, unit=t_unit
+                        ),
+                        "other_load_total": convertToKwh(
+                            val=resp.get("other_load_total") or None,
+                            unit=t_unit,
+                        )
+                        if SolixDeviceType.COMBINER_BOX.value in devTypes
+                        else None,
+                        "generator_to_home": val,
+                    }
+                )
+                table.update({daystr: entry})
+                if showProgress:
+                    self._logger.info(
+                        "Received api %s home_usage energy for %s",
+                        self.apisession.nickname,
+                        daystr,
+                    )
+        # Add total statistics to table if not included yet
+        if "statistics" not in table and (stats := resp.get("statistics")):
+            table["statistics"] = stats
+        if showProgress:
+            self._logger.info(
+                "Received api %s home_usage energy for period",
+                self.apisession.nickname,
+            )
+
+    # Add grid stats from smart reader
+    if devTypes & {
+        SolixDeviceType.SMARTMETER.value,
+        SolixDeviceType.COMBINER_BOX.value,
+    } and (
+        site.get("grid_info", {}).get("grid_list")
+        or site.get("branch_info", {}).get("branch_list")
+        or functions.get("ct_available")
+    ):
+        if fromFile:
+            resp = (
+                await self.apisession.loadFromFile(
+                    Path(self.testDir())
+                    / f"{API_FILEPREFIXES['v2_energy_grid']}_{siteId}.json"
+                )
+            ).get("data", {})
+        else:
+            resp = await self.energy_v2_analysis(
+                siteId=siteId,
+                rangeType="week",
+                startDay=startDay,
+                endDay=startDay + timedelta(days=numDays - 1),
+                devType="grid",
+            )
+        unit = resp.get("electricity_unit") or ""
+        t_unit = unit
+        for trend in ["grid_imported_trend", "grid_exported_trend"]:
+            items = resp.get(trend) or []
+            # for file usage ensure that last item is used if today is included
+            start = (
+                len(items) - 1
+                if fromFile and datetime.now().astimezone().date() == startDay.date()
+                else 0
+            )
+            for idx, item in enumerate(items[start : start + numDays]):
+                if fromFile:
+                    daystr = (startDay + timedelta(days=idx)).strftime("%Y-%m-%d")
+                else:
+                    daystr = item.get("time")
+                if daystr:
+                    entry = table.get(daystr, {"date": daystr})
+                    # trend may be negative value although total is positive
+                    entry.update(
+                        {
+                            "date": daystr,
+                            "grid_import"
+                            if trend == "grid_imported_trend"
+                            else "solar_to_grid": convertToKwh(
+                                val=str(item.get("value", "")).lstrip("-") or None,
+                                unit=unit,
+                            ),
+                        }
+                    )
+                    table.update({daystr: entry})
+        # Add total statistics to table if not included yet
+        if "statistics" not in table and (stats := resp.get("statistics")):
+            table["statistics"] = stats
+        if showProgress:
+            self._logger.info(
+                "Received api %s grid energy for period",
+                self.apisession.nickname,
+            )
+
+    # Add 3rd party PV if in use
+    if other_pv and devTypes & {
+        SolixDeviceType.SOLARBANK.value,
+        SolixDeviceType.HOME_BACKUP.value,
+        SolixDeviceType.COMBINER_BOX.value,
+    }:
+        # get first data period from file or api
+        # there is no useful breakdown to query full range
+        justify_daytotals = True
+        if fromFile:
+            resp = (
+                await self.apisession.loadFromFile(
+                    Path(self.testDir())
+                    / f"{API_FILEPREFIXES['v2_energy_third_party_pv_input']}_{siteId}.json"
+                )
+            ).get("data", {})
+        else:
+            resp = await self.energy_v2_analysis(
+                siteId=siteId,
+                rangeType="week",
+                startDay=startDay,
+                endDay=startDay
+                if justify_daytotals
+                else startDay + timedelta(days=numDays - 1),
+                devType="third_party_pv_input",
+            )
+        unit = resp.get("electricity_unit") or ""
+        t_unit = unit
+        # Got totals
+        if justify_daytotals and table:
+            for day in [
+                startDay + timedelta(days=x)
+                for x in range(min(len(items), numDays) if fromFile else numDays)
+            ]:
+                daystr = day.strftime("%Y-%m-%d")
+                entry = table.get(daystr, {"date": daystr})
+                # update response only for real requests if not first day which was already queried
+                if not fromFile and day != startDay:
+                    resp = await self.energy_v2_analysis(
+                        siteId=siteId,
+                        rangeType="week",
+                        startDay=day,
+                        endDay=day,
+                        devType="third_party_pv_input",
+                    )
+                # only use totals for single day queries
+                entry.update(
+                    {
+                        "date": daystr,
+                        "3rd_party_pv_to_bat": convertToKwh(
+                            val=resp.get("third_party_pv_to_bat_total") or None,
+                            unit=t_unit,
+                        ),
+                        "3rd_party_pv_to_grid": convertToKwh(
+                            val=resp.get("third_party_pv_to_grid_total") or None,
+                            unit=t_unit,
+                        ),
+                        "3rd_party_pv_to_home": convertToKwh(
+                            val=resp.get("third_party_pv_to_home_total") or None,
+                            unit=t_unit,
+                        ),
+                    }
+                )
+                table.update({daystr: entry})
+                if showProgress:
+                    self._logger.info(
+                        "Received api %s third_party_pv_input energy for %s",
+                        self.apisession.nickname,
+                        daystr,
+                    )
+        # Add total statistics to table if not included yet
+        if "statistics" not in table and (stats := resp.get("statistics")):
+            table["statistics"] = stats
+        if showProgress:
+            self._logger.info(
+                "Received api %s third_party_pv_input energy for period",
+                self.apisession.nickname,
+            )
+
+    # Add PV stats
+    if devTypes & {
+        SolixDeviceType.SOLARBANK.value,
+        SolixDeviceType.HOME_BACKUP.value,
+        SolixDeviceType.COMBINER_BOX.value,
+    }:
+        justify_daytotals = bool(dayTotals)
+        if fromFile:
+            resp = (
+                await self.apisession.loadFromFile(
+                    Path(self.testDir())
+                    / f"{API_FILEPREFIXES['v2_energy_pv_input']}_{siteId}.json"
+                )
+            ).get("data", {})
+        else:
+            resp = await self.energy_v2_analysis(
+                siteId=siteId,
+                rangeType="week",
+                startDay=startDay,
+                endDay=startDay
+                if justify_daytotals
+                else startDay + timedelta(days=numDays - 1),
+                devType="pv_input",
+            )
+        unit = resp.get("electricity_unit") or ""
+        t_unit = unit
+        items = resp.get("pv_input_trend") or []
+        # for file usage ensure that last item is used if today is included
+        start = (
+            len(items) - 1
+            if fromFile and datetime.now().astimezone().date() == startDay.date()
+            else 0
+        )
+        for idx, item in enumerate(items[start : start + numDays]):
+            if fromFile:
+                daystr = (startDay + timedelta(days=idx)).strftime("%Y-%m-%d")
+            else:
+                daystr = item.get("time")
+            if daystr:
+                entry = table.get(daystr, {"date": daystr})
+                entry.update(
+                    {
+                        "date": daystr,
+                        "solar_production": convertToKwh(
+                            val=item.get("value") or None, unit=unit
+                        ),
+                    }
+                )
+                table.update({daystr: entry})
+        if justify_daytotals and table:
+            for day in [
+                startDay + timedelta(days=x)
+                for x in range(min(len(items), numDays) if fromFile else numDays)
+            ]:
+                daystr = day.strftime("%Y-%m-%d")
+                entry = table.get(daystr, {"date": daystr})
+                # update response only for real requests if not first day which was already queried
+                if not fromFile and day != startDay:
+                    resp = await self.energy_v2_analysis(
+                        siteId=siteId,
+                        rangeType="week",
+                        startDay=day,
+                        endDay=day,
+                        devType="pv_input",
+                    )
+                # use only totals for single day queries
+                entry.update(
+                    {
+                        "date": daystr,
+                        "solar_production": convertToKwh(
+                            val=resp.get("pv_total") or None, unit=t_unit
+                        ),
+                        "solar_to_home": convertToKwh(
+                            val=resp.get("pv_to_home_total") or None, unit=t_unit
+                        ),
+                        "solar_to_battery": convertToKwh(
+                            val=resp.get("pv_to_bat_total") or None, unit=t_unit
+                        ),
+                    }
+                )
+                table.update({daystr: entry})
+                if showProgress:
+                    self._logger.info(
+                        "Received api %s pv_input energy for %s",
+                        self.apisession.nickname,
+                        daystr,
+                    )
+        # Add total statistics to table if not included yet
+        if "statistics" not in table and (stats := resp.get("statistics")):
+            table["statistics"] = stats
+        if showProgress:
+            self._logger.info(
+                "Received api %s pv_input energy for period",
+                self.apisession.nickname,
+            )
+    return table
+
+
 async def device_energy_daily(
     self: AnkerSolixApi,
     deviceSn: str,
@@ -1135,6 +1656,90 @@ async def energy_analysis(
     }
     resp = await self.apisession.request(
         "post", API_ENDPOINTS["energy_analysis"], json=data
+    )
+    return resp.get("data") or {}
+
+
+async def energy_v2_analysis(
+    self: AnkerSolixApi,
+    siteId: str,
+    rangeType: str | None = None,
+    startDay: datetime | None = None,
+    endDay: datetime | None = None,
+    devType: str | None = None,
+) -> dict:
+    """Fetch newer V2 Energy data for given site and optional time frame.
+
+    siteId: site ID of device
+    rangeType: "day" | "week" | "month | "year"
+    startTime: optional start Date and time, day | week (YYYY-MM-DD), month (YYYY-MM) or year (YYYY)
+    endTime: optional end Date and time
+    devType: "solarbank"|"home_usage"|"other_load"|"grid"|"all_input"|"pv_input"|"third_party_pv_input"|"diesel_input"|"third_party_diesel_input"
+    Example Data for solarbank:
+    {"statistics": [{"total": "2.8","unit": "kWh","type": "1"},{"total": "2.79","unit": "kg","type": "2"},{"total": "32.22","unit": "$","type": "3"}],
+    "all_input_trend": null,"grid_to_bat_trend": [{"value": "0","time": "2026-12-11","rods": null}],
+    "energy_flow_icons": {"from_diesel": false,"from_grid": false,"from_pv": false,"from_storage": false,"from_ac": false},
+    "bat_to_grid_trend": [{"value": "0","time": "2026-12-11","rods": null}],
+    "all_input_to_home_trend": null,"all_input_to_grid_trend": null,"all_pv_to_home_total": "","all_diesel_to_home_total": "","all_pv_to_bat_total": "",
+    "all_diesel_to_bat_total": "","other_load_total": "","off_grid_load_total": "","dc_load_total": "",
+    "tab_switch": {"all_tab": false,"charging_pile_tab": false,"dc_tab": false,"diesel_tab": false,"off_grid_tab": false,"other_load_tab": true,
+        "pv_tab": false,"smart_plug_tab": false,"third_party_diesel_tab": false,"third_party_pv_tab": false,"ac_input_tab": false},
+    "all_input_to_bat_trend": [{"value": "0","time": "2026-12-11","rods": null}],
+    "pv_input_trend": null,"third_party_pv_input_trend": null,"diesel_input_trend": null,"third_party_diesel_input_trend": null,"home_usage_trend": null,
+    "bat_charge_trend": [{"value": "0","time": "2026-12-11","rods": null}],
+    "bat_discharge_trend": [{"value": "0","time": "2026-12-11","rods": null}],
+    "bat_soc_trend": [],"grid_imported_trend": null,"grid_exported_trend": null,"forecast_trend": null,"forecast_total": "","power_unit": "",
+    "electricity_unit": "kWh","all_input_total": "","bat_to_home_trend": [{"value": "0","time": "2026-12-11","rods": null}],
+    "all_input_to_home_total": "","grid_to_home_trend": null,"all_input_to_bat_total": "","statistics_data_status": false,"all_input_to_grid_total": "",
+    "pv_total": "","pv_to_home_total": "","pv_to_bat_total": "0","pv_to_grid_total": "","third_party_pv_total": "","third_party_pv_to_home_total": "",
+    "third_party_pv_to_bat_total": "0","third_party_pv_to_grid_total": "","disel_total": "","disel_to_home_total": "",
+    "disel_to_bat_total": "0","third_party_disel_total": "","third_party_disel_to_home_total": "","third_party_disel_to_bat_total": "0",
+    "ac_input_trend": null,"ac_input_total": "","ac_input_to_home_total": "","ac_input_to_bat_total": "","home_usage_total": "","bat_discharge_total": "0",
+    "bat_to_home_total": "0","bat_to_grid_total": "0","grid_imported_total": "","grid_to_home_total": "","grid_to_bat_total": "0","grid_exported_total": ""},
+    """
+    startDay = (
+        startDay.astimezone()
+        if isinstance(startDay, datetime)
+        else datetime.today().astimezone()
+    )
+    data = {
+        "site_id": siteId,
+        "device_type": devType
+        if (
+            devType
+            in [
+                "solarbank",
+                "home_usage",
+                "other_load",  # home usage subset
+                "grid",
+                "all_input",
+                "pv_input",  # input subset
+                "third_party_pv_input",  # input subset
+                "diesel_input",  # input subset
+                "third_party_diesel_input",  # input subset
+            ]
+        )
+        else "solarbank",
+        "type": rangeType if rangeType in ["week", "month", "year"] else "day",
+        "start_time": startDay.strftime(
+            "%Y-%m"
+            if rangeType == "month"
+            else "%Y"
+            if rangeType == "year"
+            else "%Y-%m-%d"
+        ),
+        "end_time": ""
+        if not isinstance(endDay, datetime)
+        else endDay.astimezone().strftime(
+            "%Y-%m"
+            if rangeType == "month"
+            else "%Y"
+            if rangeType == "year"
+            else "%Y-%m-%d"
+        ),
+    }
+    resp = await self.apisession.request(
+        "post", API_ENDPOINTS["v2_energy_analysis"], json=data
     )
     return resp.get("data") or {}
 
@@ -1513,13 +2118,20 @@ async def refresh_pv_forecast(
 
 
 async def get_energy_offset(
-    self, siteId: str, offsetData: dict | None = None, fromFile: bool = False
+    self,
+    siteId: str,
+    siteType: str | None = None,
+    offsetData: dict | None = None,
+    fromFile: bool = False,
 ) -> dict:
-    """Get the offset of energy data from local time."""
+    """Get the offset of energy data from local time and total stats."""
     # get existing offset data first to check if requery must be done
+    site = self.sites.get(siteId, {})
+    site_type = siteType or site.get("site_type", "")
+    v2 = site_type == SolixDeviceType.HOME_BACKUP.value
     if not isinstance(offsetData, dict):
         offsetData = {}
-        if site := self.sites.get(siteId, {}):
+        if site:
             offsetData["energy_valid_time"] = site.get("energy_valid_time") or ""
             offsetData["energy_offset_seconds"] = site.get("energy_offset_seconds")
             offsetData["energy_offset_tz"] = site.get("energy_offset_tz")
@@ -1529,14 +2141,15 @@ async def get_energy_offset(
         datetime.now().astimezone() - datetime.fromisoformat(timestring).astimezone()
     ) >= timedelta(minutes=20):
         self._logger.debug(
-            "Updating api %s time offset from energy statistics of Solarbank_PPS site ID %s",
+            "Updating api %s time offset from energy statistics of %s site ID %s",
             self.apisession.nickname,
+            site_type,
             siteId,
         )
         offset = timedelta(seconds=offsetData.get("energy_offset_seconds") or 0)
         validtime = datetime.now().astimezone() + offset
-        source = "pps"
-        # check for initial or updated min offset, using SOC value in pps data because that should never be 0 for a valid timestamp
+        source = "solarbank" if v2 else "pps"
+        # check for initial or updated min offset, using SOC value in source data because that should never be 0 for a valid timestamp
         future = ""
         # check +/- 1 day to find last valid SOC timestamp in real data before invalid SOC entry of 0 %
         for diff in [1, 0, -1] if offset.total_seconds() == 0 and not fromFile else [0]:
@@ -1548,12 +2161,21 @@ async def get_energy_offset(
                 checkdate.strftime("%Y-%m-%d"),
             )
             if fromFile:
+                prefix = f"{'v2_' if v2 else ''}energy_{source}"
                 data = (
                     await self.apisession.loadFromFile(
                         Path(self.testDir())
-                        / f"{API_FILEPREFIXES[f'energy_{source}']}_today_{siteId}.json"
+                        / f"{API_FILEPREFIXES[prefix]}_today_{siteId}.json"
                     )
                 ).get("data") or {}
+            elif v2:
+                data = await self.energy_v2_analysis(
+                    siteId=siteId,
+                    rangeType="day",
+                    startDay=checkdate,
+                    endDay=checkdate,
+                    devType=source,
+                )
             else:
                 data = await self.energy_analysis(
                     siteId=siteId,
@@ -1567,7 +2189,9 @@ async def get_energy_offset(
             if (
                 soclist := [
                     item
-                    for item in (data.get("charge_level") or [])
+                    for item in (
+                        data.get("bat_soc_trend" if v2 else "charge_level") or []
+                    )
                     if (item.get("value") or "0") != "0"
                     and not str(item.get("time")).startswith("24:")
                 ]

@@ -104,6 +104,7 @@ from .mqttcmdmap import (
     CMD_SB_LIGHT_SWITCH,
     CMD_SB_MAX_LOAD,
     CMD_SB_MIN_SOC,
+    CMD_SB_OFFGRID_SENSITIVITY,
     CMD_SB_POWER_CUTOFF,
     CMD_SB_PV_LIMIT,
     CMD_SB_SOC_LIMITS,
@@ -2387,7 +2388,7 @@ _A1790_0405 = {
     "c6": {NAME: "usba_2_status"},
     "c7": {NAME: "dc_12v_1_status"},
     "cc": {NAME: "device_sn"},
-    "cd": {NAME: "ac_input_limit"},  # AC charge limit: 200-1800 W, step: 100
+    "cd": {NAME: "ac_input_limit"},  # AC charge limit: 100-1800 W, step: 100
     "ce": {
         NAME: "device_timeout_minutes"
     },  # Device auto-off timeout (minutes): 0 (Never), 30, 60, 120, 240, 360, 720, 1440
@@ -3281,9 +3282,13 @@ _A17E1_0405 = {
         BYTES: {
             "00": [
                 {
+                    NAME: "light_off_switch",  # Light on (0), Light off (1)
+                    MASK: 0x20,
+                },
+                {
                     NAME: "temp_unit_fahrenheit",  # Celsius (0) or Fahrenheit (1)
                     MASK: 0x01,
-                }
+                },
             ],
             "01": [
                 {
@@ -3418,6 +3423,26 @@ _AX170_0405 = (
         "b9": {
             NAME: "main_breaker_limit?"
         },  # Static, maybe installation setting, It's 200 on tests, so its a good chance its the 200AMP?
+        "ba": {
+            BYTES: {
+                "00": [
+                    {
+                        NAME: "light_off_switch",  # Light on (0), Light off (1)
+                        MASK: 0x20,
+                    },
+                    {
+                        NAME: "temp_unit_fahrenheit",  # Celsius (0) or Fahrenheit (1)
+                        MASK: 0x01,
+                    },
+                ],
+                "02": [
+                    {
+                        NAME: "storm_guard_switch",  # 0=off, 1=on
+                        MASK: 0x01,
+                    }
+                ],
+            }
+        },
         "bf": {NAME: "backup_start_timestamp", SIGNED: False},
         "c0": {NAME: "backup_end_timestamp", SIGNED: False},
         "c2": {NAME: "input_power_total"},  # PV + Grid
@@ -3426,18 +3451,7 @@ _AX170_0405 = (
         },  # use_time_band: 1=peak, 2=mid-peak, 3=off-peak, 4=super-off-peak
         "c4": {NAME: "grid_power_signed"},  # positive=import, negative=export
         "c5": {NAME: "home_demand_total"},
-        "cc": {
-            BYTES: {
-                "00": {
-                    NAME: "powerdock_state_code_1?",
-                    TYPE: DeviceHexDataTypes.ui.value,
-                },  # Not very reliable, not sure what the setting is exactly.
-                "01": {
-                    NAME: "powerdock_charging_status?",
-                    TYPE: DeviceHexDataTypes.ui.value,
-                },  # 32 idle, 48 = charging, 64 = discharging, Is this only a upper half byte usage?
-            }
-        },
+        "cc": {NAME: "energy_flow_bits", SIGNED: False},
         "cd": {NAME: "home_demand_circuit_total"},  # Does not include other load
         "ce": {NAME: "generator_plug_status"},
         "d4": {NAME: "pv_power_3rd_party"},  # Power from external solar to home?
@@ -3464,6 +3478,20 @@ _AX170_0405 = (
                 },
             }
         },
+        "e2": {
+            BYTES: {
+                "20": {
+                    NAME: "must_have_remaining_minutes",  # remaining minutes for high priority circuits
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    SIGNED: False,
+                },
+                "22": {
+                    NAME: "nice_to_have_remaining_minutes",  # remaining minutes for low priority circuits
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    SIGNED: False,
+                },
+            }
+        },
         "e4": {
             BYTES: {
                 f"{0 + (idx - 1) * 4:02d}": {
@@ -3479,6 +3507,7 @@ _AX170_0405 = (
                 }
             }
         },
+        "e6": {NAME: "offgrid_sensitivity_mode"},  # high (0), low (1)
     }
     | {
         f"{0xE7 + idx:02x}": {
@@ -7844,6 +7873,13 @@ SOLIXMQTTMAP: Final[dict] = {
     "A17E1": {
         "0050": CMD_TEMP_UNIT,  # Temperature unit switch: Celsius (0) or Fahrenheit (1)
         "0057": CMD_REALTIME_TRIGGER,
+        "0068": {
+            # solarbank light command group
+            COMMAND_LIST: [
+                SolixMqttCommands.sb_light_switch,  # field a2, a3
+            ],
+            SolixMqttCommands.sb_light_switch: CMD_SB_LIGHT_SWITCH,  # Light Off (1), Light On (0)
+        },
         "0073": {
             # AC socket command group
             COMMAND_LIST: [
@@ -7862,8 +7898,17 @@ SOLIXMQTTMAP: Final[dict] = {
     },
     # AX170 Power dock for home backup systems A17E1
     "AX170": {
+        "0050": CMD_TEMP_UNIT,  # Temperature unit switch: Celsius (0) or Fahrenheit (1)
         "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
         "005e": CMD_BACKUP_CHARGE_PLAN,  # TODO: Command to be completed, fields a2,a3,a4,a5,a6,fd
+        "0068": {
+            # solarbank light command group
+            COMMAND_LIST: [
+                SolixMqttCommands.sb_light_switch,  # field a2, a3
+            ],
+            SolixMqttCommands.sb_light_switch: CMD_SB_LIGHT_SWITCH,  # Light Off (1), Light On (0)
+        },
+        "00ad": CMD_SB_OFFGRID_SENSITIVITY,  # high (0), low (1)
         "0405": _AX170_0405,
         "0408": _AX170_0408,
         "0412": CMD_CIRCUIT_PRIORITY,  # for circuit priority and backup low/high SOC

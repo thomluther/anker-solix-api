@@ -734,12 +734,7 @@ async def poll_sites(  # noqa: C901
                             }
                         )
                     # Get total stats and update energy offset
-                    if not (
-                        {
-                            SolixDeviceType.SOLARBANK_PPS.value,
-                        }
-                        & exclude
-                    ):
+                    if not ({SolixDeviceType.SOLARBANK_PPS.value} & exclude):
                         # Add energy offset and valid total statistics info to site cache
                         mysite.update(
                             await api.get_energy_offset(siteId=myid, fromFile=fromFile)
@@ -761,14 +756,31 @@ async def poll_sites(  # noqa: C901
                             branch_info = mysite.get("branch_info") or {}
                             sb["branch_list"] = branch_info.get("branch_list") or []
                             sb["branch_conf_soc"] = branch_info.get("branch_conf_soc")
-                            sb["other_load_power"] = branch_info.get("other_load_power")
+                            sb["other_load_power"] = (
+                                branch_info.get("other_load_power") or ""
+                            ).rstrip(".0")
                             sb["ats_load_power"] = branch_info.get("ats_load_power")
+                        # mark device passive MQTT if not listed in current site devices
+                        elif sb.get("device_pn") not in siteInfo.get(
+                            "current_site_device_models", []
+                        ):
+                            sb["is_passive"] = True
                         if sn := api._update_dev(
                             sb,
                             siteId=myid,
                             isAdmin=admin,
                         ):
                             api._site_devices.add(sn)
+                    # Get total stats and update energy offset
+                    if not ({SolixDeviceType.HOME_BACKUP.value} & exclude):
+                        # Add energy offset and valid total statistics info to site cache
+                        mysite.update(
+                            await api.get_energy_offset(
+                                siteId=myid, siteType=site_type, fromFile=fromFile
+                            )
+                        )
+                    # make sure to write back any changes to the home backup info in sites dict
+                    new_sites[myid] = mysite
 
                 # Extract and merge Generator data if no artefacts (existing device in list)
                 if diesel_info := mysite.get("diesel_info") or {}:
@@ -1018,6 +1030,7 @@ async def poll_site_details(
         if site_type in [
             SolixDeviceType.SOLARBANK.value,
             SolixDeviceType.SOLARBANK_PPS.value,
+            SolixDeviceType.HOME_BACKUP.value,
         ]:
             # First fetch details that only work for site admins
             if site.get("site_admin", False):
@@ -1647,6 +1660,83 @@ async def poll_device_energy(  # noqa: C901
                 # save energy stats with sites dictionary
                 site["energy_details"] = energy
                 api.sites[site_id] = site
+        elif int(site.get("power_site_type", 0)) >= 15:
+            query_types = set()
+            site_type = site.get("site_type", "")
+            if not (
+                {
+                    site_type,
+                    f"{site_type}_energy",
+                }
+                & exclude
+            ):
+                query_types.add(SolixDeviceType.SOLARBANK.value)
+            if not (
+                {
+                    SolixDeviceType.SMARTMETER.value,
+                    ApiCategories.smartmeter_energy,
+                }
+                & exclude
+            ):
+                query_types.add(SolixDeviceType.SMARTMETER.value)
+            if not (
+                {
+                    SolixDeviceType.COMBINER_BOX.value,
+                }
+                & exclude
+            ):
+                query_types.add(SolixDeviceType.COMBINER_BOX.value)
+            api._logger.debug(
+                "Getting api %s energy details for site",
+                api.apisession.nickname,
+            )
+            # obtain previous energy details to check if yesterday must be queried as well
+            energy = site.get("energy_details") or {}
+            # delay actual time to allow the cloud server to finish update of previous day, since previous day will be queried only once
+            # Cloud server energy stat updates may be delayed by 2-3 minutes
+            # min Offset to last energy data, reduce query time by 5 minutes to ensure last record is made
+            energy_offset = (site.get("energy_offset_seconds") or 0) - 300
+            time: datetime = datetime.now().astimezone() + timedelta(
+                seconds=energy_offset
+            )
+            today = time.strftime("%Y-%m-%d")
+            yesterday = (time - timedelta(days=1)).strftime("%Y-%m-%d")
+            # Fetch energy from today or both days
+            data: dict = {}
+            both = bool(yesterday != (energy.get("last_period") or {}).get("date"))
+            data.update(
+                await api.energy_v2_daily(
+                    siteId=site_id,
+                    startDay=datetime.fromisoformat(
+                        yesterday if both else today
+                    ).astimezone(),
+                    numDays=2 if both else 1,
+                    dayTotals=True,
+                    devTypes=query_types,
+                    fromFile=fromFile,
+                )
+            )
+            # update site total statistics if returned from daily energy
+            if "statistics" in data:
+                site["statistics"] = data.pop("statistics")
+            if fromFile:
+                # get last date entries from file and replace date with yesterday and today for testing
+                days = len(data)
+                if days > 1:
+                    entry: dict = list(data.values())[days - 2]
+                    entry.update({"date": yesterday})
+                    energy["last_period"] = entry
+                if days > 0:
+                    entry: dict = list(data.values())[days - 1]
+                    entry.update({"date": today})
+                    energy["today"] = entry
+            else:
+                energy["today"] = data.get(today) or {}
+                if data.get(yesterday):
+                    energy["last_period"] = data.get(yesterday) or {}
+            # save energy stats with sites dictionary
+            site["energy_details"] = energy
+            api.sites[site_id] = site
         else:
             # build device types set for daily energy query, depending on device types found for balcony power sites
             # solarinfo will always be queried by daily energy and required for general solarbank site statistics

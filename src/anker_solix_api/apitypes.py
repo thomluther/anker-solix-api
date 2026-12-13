@@ -120,7 +120,7 @@ API_ENDPOINTS: Final[dict] = {
     "get_device_parm": "power_service/v1/site/get_site_device_param",  # Get settings of a device for the provided site id and param type (e.g. Schedules), types [1 2 3 4 5 6 7 12 13 16 18 19 20 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37]
     "set_device_parm": "power_service/v1/site/set_site_device_param",  # Apply provided settings to a device for the provided site id and param type (e.g. Schedules),
     "energy_analysis": "power_service/v1/site/energy_analysis",  # Fetch energy data for given time frames
-    "v2_energy_analysis": "power_service/v2/site/platform_energy_analysis", # Fetch energy data for V2 systems, device_types ["solarbank", "home_usage", "other_load", "grid", "pps"]
+    "v2_energy_analysis": "power_service/v2/site/platform_energy_analysis",  # Fetch energy data for V2 systems, device_types ["all_input", "pv_input","third_party_pv_input", "diesel_input", "third_party_diesel_input", "solarbank", "home_usage", "other_load", "grid"]
     "home_load_chart": "power_service/v1/site/get_home_load_chart",  # Fetch data as displayed in home load chart for schedule adjustments for given site_id and optional device SN (empty if solarbank not connected)
     "wifi_list": "power_service/v1/site/get_wifi_info_list",  # List of available networks for provided site id
     "get_site_price": "power_service/v1/site/get_site_price",  # List defined power price and CO2 for given site, works only for site owner account
@@ -585,8 +585,12 @@ API_FILEPREFIXES: Final[dict] = {
     "v2_energy_solarbank": "v2_energy_solarbank",
     "v2_energy_home_usage": "v2_energy_home_usage",
     "v2_energy_grid": "v2_energy_grid",
-    "v2_energy_pps": "v2_energy_pps",
     "v2_energy_other_load": "v2_energy_other_load",
+    "v2_energy_all_input": "v2_energy_all_input",
+    "v2_energy_pv_input": "v2_energy_pv_input",
+    "v2_energy_third_party_pv_input": "v2_energy_third_party_pv_input",
+    "v2_energy_diesel_input": "v2_energy_diesel_input",
+    "v2_energy_third_party_diesel_input": "v2_energy_third_party_diesel_input",
     "solar_info": "solar_info",
     "compatible_process": "compatible_process",
     "get_cutoff": "power_cutoff",
@@ -1264,6 +1268,7 @@ class ApiCategories:
     powerpanel_avg_power: str = "powerpanel_avg_power"
     hes_energy: str = "hes_energy"
     hes_avg_power: str = "hes_avg_power"
+    home_backup_energy: str = "home_backup_energy"
     mqtt_devices: str = "mqtt_devices"
 
 
@@ -2375,6 +2380,7 @@ class SolixCircuitPriority(StrEnum):
     fix = "0"
     must_have = "1"
     nice_to_have = "2"
+    not_required = "3"
     unknown = "unknown"
 
 

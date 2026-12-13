@@ -888,9 +888,13 @@ class AnkerSolixApiExport:
                     for stat_type in [
                         "solarbank",
                         "home_usage",
-                        "other_load",
+                        "other_load",  # home usage subset
                         "grid",
-                        "pps",
+                        "all_input",
+                        "pv_input",  # input subset
+                        "third_party_pv_input",  # input subset
+                        "diesel_input",  # input subset
+                        "third_party_diesel_input",  # input subset
                     ]:
                         self._logger.info(
                             "Exporting site v2 energy data for %s...",
@@ -2025,7 +2029,7 @@ class AnkerSolixApiExport:
                             string.ascii_uppercase + string.digits, k=len(val)
                         )
                     )
-            elif ("bt_ble_" in key) or "_mac" in key: #  and key != "bt_ble_id"
+            elif ("bt_ble_" in key) or "_mac" in key:  #  and key != "bt_ble_id"
                 # Handle values with and without ':'
                 temp = val.replace(":", "")
                 randomstr = self._randomdata.get(
