@@ -1830,6 +1830,7 @@ class SolixDefaults:
         # "A1783",  # C2000 Gen 2 # https://github.com/thomluther/ha-anker-solix/issues/690
         # "A1785",  # C2000X Gen 2 # https://github.com/thomluther/ha-anker-solix/issues/690
         "AS220",  # S2000
+        "AS510",  # S5000
     }
     DEVICE_EMS: ClassVar[set[str]] = {
         "AS510",  # S5000
