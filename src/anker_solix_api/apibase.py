@@ -23,13 +23,14 @@ from .apitypes import (
     SolixDeviceCategory,
     SolixDeviceNames,
     SolixDeviceType,
+    SolixEmsUsageMode,
     SolixPortId,
     SolixPriceProvider,
     SolixPriceTypes,
     SolixStationPortId,
 )
 from .errors import AnkerSolixError
-from .helpers import get_enum_name, get_solix_product_code
+from .helpers import get_enum_name, get_enum_value, get_solix_product_code
 from .mqtt import AnkerSolixMqttSession, MessageCallback
 from .mqttcmdmap import EMBEDDED
 from .session import AnkerSolixClientSession
@@ -2774,7 +2775,7 @@ class AnkerSolixBaseApi:
                 fcdetails["trend_next_hour"] = slot.get("power") or ""
 
     async def get_disaster_support(
-        self, identifier: str, id_type: int = 2, fromFile: bool = False
+        self, identifier: str, id_type: int | None = None, fromFile: bool = False
     ) -> dict:
         """Get backup feature support info (auto disaster support, allowed country codes).
 
@@ -2783,6 +2784,8 @@ class AnkerSolixBaseApi:
             {"code": "US","google_code": "ChIJCzYy5IS16lQRQrfeQ5K5Oxw"},
             {"code": "PR","google_code": "ChIJ-aeSGyaWAowRGpsEGCjsNvM"}]}
         """
+        if not isinstance(id_type, int):
+            id_type = 2 if "-" in str(identifier) else 1
         data = {"identifier_id": identifier, "type": id_type}
         self._logger.debug(
             "Getting api %s site device disaster feature support for ID %s",
@@ -2817,7 +2820,7 @@ class AnkerSolixBaseApi:
     async def get_device_disaster(
         self,
         identifier: str,
-        id_type: int = 2,
+        id_type: int | None = None,
         fromFile: bool = False,
         testSchedule: dict | None = None,
     ) -> dict:
@@ -2832,6 +2835,8 @@ class AnkerSolixBaseApi:
         """
         if not isinstance(testSchedule, dict):
             testSchedule = None
+        if not isinstance(id_type, int):
+            id_type = 2 if "-" in str(identifier) else 1
         if testSchedule is None:
             self._logger.debug(
                 "Getting api %s site device disaster config for ID %s",
@@ -2882,7 +2887,7 @@ class AnkerSolixBaseApi:
         return result
 
     async def get_device_disaster_status(
-        self, identifier: str, id_type: int = 2, fromFile: bool = False
+        self, identifier: str, id_type: int | None = None, fromFile: bool = False
     ) -> dict:
         """Get the live backup-preparedness status of a system or standalone device.
 
@@ -2900,6 +2905,8 @@ class AnkerSolixBaseApi:
             self.apisession.nickname,
             identifier,
         )
+        if not isinstance(id_type, int):
+            id_type = 2 if "-" in str(identifier) else 1
         data = {"identifier_id": identifier, "type": id_type}
         if fromFile:
             # For file data, verify first if there is a modified file to be used for testing
@@ -2933,7 +2940,7 @@ class AnkerSolixBaseApi:
     async def set_auto_disaster(
         self,
         identifier: str,
-        id_type: int = 2,
+        id_type: int | None = None,
         enable: bool = False,
         toFile: bool = False,
     ) -> dict:
@@ -2942,6 +2949,8 @@ class AnkerSolixBaseApi:
         Notes: When disabled, the device may ramp power down gradually rather than cutting off instantly.
         Returns the refreshed disaster configuration or an empty dict upon error
         """
+        if not isinstance(id_type, int):
+            id_type = 2 if "-" in str(identifier) else 1
         data = {
             "identifier_id": identifier,
             "type": id_type,
@@ -2983,7 +2992,7 @@ class AnkerSolixBaseApi:
     async def set_manual_backup(
         self,
         identifier: str,
-        id_type: int = 2,
+        id_type: int | None = None,
         enable: bool = False,
         start_time: int | datetime | None = None,
         end_time: int | datetime | None = None,
@@ -3001,6 +3010,8 @@ class AnkerSolixBaseApi:
         If cache_only is True, only the api cache structure will be updated without api calls (e.g. for testing)
         Returns the refreshed disaster configuration or an empty dict upon error
         """
+        if not isinstance(id_type, int):
+            id_type = 2 if "-" in str(identifier) else 1
         if isinstance(start_time, datetime):
             start_time = int(start_time.timestamp())
         elif not isinstance(start_time, int):
@@ -3163,3 +3174,212 @@ class AnkerSolixBaseApi:
                     await self.get_device_disaster_status(
                         identifier=device_sn, id_type=1, fromFile=fromFile
                     )
+
+    def get_ems_mode_site_devices(self, site_id: str) -> dict:
+        """Get site devices that should carry a copy of the ems schedule."""
+        return {
+            sn: dev
+            for sn, dev in self.devices.items()
+            if dev.get("site_id") == site_id
+            and (
+                dev.get("type")
+                in [
+                    SolixDeviceType.HOME_BACKUP.value,
+                    SolixDeviceType.SOLARBANK.value,
+                    SolixDeviceType.COMBINER_BOX.value,
+                    SolixDeviceType.PPS.value,
+                ]
+                and (not (sns := dev.get("station_sn")) or sns == sn)
+            )
+        }
+
+    async def get_ems_mode(
+        self, identifier: str, id_type: int | None = None, fromFile: bool = False
+    ) -> dict:
+        """Get EMS mode info (active mode, plans etc).
+
+        id_type: 1 for device identifier, 2 for site identifier, default None for auto detect from identifier format
+        Example data:
+        {"use_time": [
+            {"weekday": [{"start_time": 0,"type": 4,"end_time": 24}],
+            "weekend": [{"start_time": 0,"type": 4,"end_time": 24}],
+            "weekday_price": [{"type": 4,"sell_price": "","price": "0.0744"}],
+            "weekend_price": [{"type": 4,"sell_price": "","price": "0.0744"}],
+            "sea": {"start_month": 5,"end_month": 9},
+            "is_same": true,"unit": "$"},
+            {"weekday": [{"start_time": 0,"type": 4,"end_time": 24}],
+            "weekend": [{"start_time": 0,"type": 4,"end_time": 24}],
+            "weekday_price": [{"type": 4,"sell_price": "","price": "0.0827"],
+            "weekend_price": [{"type": 4,"sell_price": "","price": "0.0827"}],
+            "sea": {"start_month": 10,"end_month": 4},
+            "is_same": true,"unit": "$"}],
+        "missing_config": false,"mode_type": 5,"sub_mode": {"battery_reserve": 37},"schedule_mode": {"last_select_mode": 5},
+        "timeslot_mode": {"charging_count": 0,"discharging_count": 0},
+        "custom_rate_plan_info": {"custom_data_list": null,"is_smart_plug": 0},
+        "is_off_grid": false},
+        """
+        if not isinstance(id_type, int):
+            id_type = 2 if "-" in str(identifier) else 1
+        data = {"identifier_id": identifier, "scenario_type": id_type}
+        self._logger.debug(
+            "Getting api %s emd mode info for %s ID %s",
+            self.apisession.nickname,
+            "site" if id_type == 2 else "device" if id_type == 1 else "",
+            identifier,
+        )
+        if fromFile:
+            resp = await self.apisession.loadFromFile(
+                Path(self.testDir())
+                / f"{API_FILEPREFIXES['get_ems_mode']}_{identifier}.json"
+            )
+        else:
+            # Ignore Api errors from endpoint if they fail
+            try:
+                resp = await self.apisession.request(
+                    "post",
+                    API_ENDPOINTS["get_ems_mode"],
+                    json=data,
+                )
+            except AnkerSolixError:
+                resp = {}
+        # Add result to site or device details
+        result = resp.get("data") or {}
+        if id_type == 1:
+            # cache under device_details
+            self._update_dev({"device_sn": identifier, "ems_schedule": result})
+        else:
+            # get all site devices that may share same schedule or are managed by a station
+            for sn in self.get_ems_mode_site_devices(site_id=identifier):
+                self._update_dev(
+                    {
+                        "device_sn": sn,
+                        "ems_schedule": result,
+                    }
+                )
+        return result
+
+    def ems_usage_mode_options(
+        self,
+        deviceSn: str | None = None,
+        siteId: str | None = None,
+        ignoreAdmin: bool = False,
+    ) -> set:
+        """Get the valid EMS usage mode options based on Api cache data."""
+        options: set = set()
+        device = {}
+        site = {}
+        # first get valid site and combiner box or device from cache depending on provided parameters
+        if (
+            isinstance(deviceSn, str)
+            and (device := self.devices.get(deviceSn, {}))
+            and (ignoreAdmin or device.get("is_admin"))
+            and (
+                device.get("type")
+                in [
+                    SolixDeviceType.COMBINER_BOX.value,
+                    SolixDeviceType.PPS.value,
+                    SolixDeviceType.SOLARBANK.value,
+                    SolixDeviceType.HOME_BACKUP.value,
+                ]
+            )
+        ):
+            site = self.sites.get(device.get("site_id") or "", {})
+        elif (
+            isinstance(siteId, str)
+            and (site := self.sites.get(siteId, {}))
+            and (ignoreAdmin or site.get("site_admin"))
+        ):
+            # get first solarbank of site that supports usage modes
+            device = next(self.get_ems_mode_site_devices(site_id=siteId).values(), {})
+        if device:
+            dev_type = device.get("type")
+            # manual mode is always possible except for PPS?
+            if dev_type != SolixDeviceType.PPS.value:
+                options.add(SolixEmsUsageMode.custom.name)
+            # PPS UPS mode for stand alone PPS
+            elif not device.get("site_id"):
+                options.add(SolixEmsUsageMode.standard_ups.name)
+            # Add TOU mode for devices supporting it
+            options.add(SolixEmsUsageMode.self_consumption.name)
+            options.add(SolixEmsUsageMode.backup.name)
+            options.add(SolixEmsUsageMode.time_of_use.name)
+            # Add smart plugs usage mode if smart plugs installed
+            if (site.get("smart_plug_info") or {}).get("smartplug_list"):
+                options.add(SolixEmsUsageMode.smart_plugs.name)
+        return options
+
+    async def set_ems_mode(
+        self,
+        identifier: str,
+        id_type: int | None = None,
+        usage_mode: int | str | None = None,
+        toFile: bool = False,
+    ) -> dict | False:
+        """Set the EMS mode for a system or standalone device.
+
+        id_type: 1 for device identifier, 2 for site identifier, default None for auto detect from identifier format
+        usage_mode must be a defined SolixEmsUsageMode name or value and be an allowed usage mode option for the device or system
+        Returns the refreshed EMS mode info or False upon error
+        """
+
+        # Validate if selected mode is possible
+        usage_mode_options = self.ems_usage_mode_options(identifier=identifier)
+        # Sanitize parameters
+        if not isinstance(id_type, int):
+            id_type = 2 if "-" in str(identifier) else 1
+        if isinstance(usage_mode, str):
+            usage_mode = (
+                int(usage_mode) if usage_mode.isdigit() else get_enum_value(usage_mode)
+            )
+        usage_mode = (
+            usage_mode
+            if usage_mode in iter(SolixEmsUsageMode)
+            and SolixEmsUsageMode(usage_mode).name in usage_mode_options
+            else None
+        )
+        # fast quit if nothing to change
+        if usage_mode is None:
+            self._logger.error(
+                "Api %s no valid ems mode options provided", self.apisession.nickname
+            )
+            return False
+        data = {
+            "identifier_id": identifier,
+            "scenario_type": id_type,
+        }
+        # get list of affected devices and update them
+        if id_type == 1:
+            devices = {identifier: self.devices.get(identifier, {})}
+        else:
+            devices = self.get_ems_mode_site_devices(site_id=identifier)
+        if toFile:
+            # change only relevant parts of existing status
+            if id_type == 1:
+                filedata = devices.get(identifier, {}).get("ems_schedule") or {}
+            else:
+                filedata = next(devices.values(), {}).get("ems_schedule", {})
+            filedata["mode_type"] = usage_mode
+            if not await self.apisession.saveToFile(
+                Path(self.testDir())
+                / f"{API_FILEPREFIXES['get_ems_mode']}_modified_{identifier}.json",
+                data={
+                    "code": 0,
+                    "msg": "success!",
+                    "data": json.dumps(filedata, separators=(",", ":")),
+                },
+            ):
+                return {}
+        else:
+            code = (
+                await self.apisession.request(
+                    "post",
+                    API_ENDPOINTS["set_ems_mode"],
+                    json=data,
+                )
+            ).get("code")
+            if not isinstance(code, int) or int(code) != 0:
+                return {}
+        # return refreshed config and update cache
+        return await self.get_ems_mode(
+            identifier=identifier, id_type=id_type, fromFile=toFile
+        )

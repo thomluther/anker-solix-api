@@ -517,6 +517,8 @@ async def poll_sites(  # noqa: C901
                                     "retain_load": total_preset,  # only a flag to indicate the actual schedule preset updates don't need to update site appliance load
                                 }
                             )
+                        elif schedule := (api.devices.get(sn, {})).get("ems_schedule"):
+                            api._update_dev({"device_sn": sn, "ems_schedule": schedule})
                 # finally adjust solarbank totals for cascaded system in site cache since SB1 and SB2 combined systems report totals only for SB2 system from scene info
                 if cascaded_system:
                     # Add info for cascaded solarbanks
@@ -733,6 +735,8 @@ async def poll_sites(  # noqa: C901
                                 "schedule": schedule,
                             }
                         )
+                    elif schedule := (api.devices.get(sn, {})).get("ems_schedule"):
+                        api._update_dev({"device_sn": sn, "ems_schedule": schedule})
                     # Get total stats and update energy offset
                     if not ({SolixDeviceType.SOLARBANK_PPS.value} & exclude):
                         # Add energy offset and valid total statistics info to site cache
@@ -760,6 +764,12 @@ async def poll_sites(  # noqa: C901
                                 branch_info.get("other_load_power") or ""
                             ).rstrip(".0")
                             sb["ats_load_power"] = branch_info.get("ats_load_power")
+                            # save station SN
+                            if not (details := mysite.get("site_details", {})).get(
+                                "station_sn"
+                            ):
+                                details["station_sn"] = sb.get("device_sn", "")
+                                mysite["site_details"] = details
                         # mark device passive MQTT if not listed in current site devices
                         elif sb.get("device_pn") not in siteInfo.get(
                             "current_site_device_models", []
@@ -810,16 +820,17 @@ async def poll_sites(  # noqa: C901
                     if "device_name" in cb:
                         cb["alias_name"] = cb.pop("device_name")
                     cb.update({"set_load_power": total_preset})
-                    # as time progressed, update actual schedule slot presets from a cached schedule if available
+                    # as time progressed, update actual schedule slot presets from a cached schedules if available
                     if schedule := (api.devices.get(cb.get("device_sn", ""), {})).get(
                         "schedule"
                     ):
-                        cb.update(
-                            {
-                                "schedule": schedule,
-                                "retain_load": total_preset,  # only a flag to indicate the actual schedule preset updates don't need to update site appliance load
-                            }
-                        )
+                        cb["schedule"] = schedule
+                        # add a flag to indicate the actual schedule preset updates don't need to update site appliance load
+                        cb["retain_load"] = total_preset
+                    elif schedule := (api.devices.get(cb.get("device_sn", ""), {})).get(
+                        "ems_schedule"
+                    ):
+                        cb["ems_schedule"] = schedule
                     # add required FW features to station since not listed per combiner box
                     cb["feature_switch"] = (cb.get("feature_switch") or {}) | {
                         k: v
@@ -1275,6 +1286,7 @@ async def poll_device_details(  # noqa: C901
                     api._update_dev({"device_sn": sn} | dict(wifi_list[wifi_index - 1]))
 
             # Fetch device type specific details, if device type not excluded
+            power_site_type = int(api.sites.get(site_id, {}).get("power_site_type", 0))
             if dev_type in ({SolixDeviceType.SOLARBANK.value} - exclude):
                 # queries for solarbank 1 only
                 if (device.get("generation") or 0) < 2:
@@ -1316,6 +1328,35 @@ async def poll_device_details(  # noqa: C901
                             api.apisession.nickname,
                         )
                         await api.get_device_fittings(deviceSn=sn, fromFile=fromFile)
+                elif power_site_type >= 15:
+                    # newer site types need different details queries
+                    if (
+                        f"{site_id}_{SolixParmType.SOLARBANK_SOC.value}"
+                        not in queried_sites_parm
+                    ):
+                        # add queried site ID and parm to skip same queries for other parallel devices in site
+                        queried_sites_parm.add(
+                            f"{site_id}_{SolixParmType.SOLARBANK_SOC.value}"
+                        )
+                        api._logger.debug(
+                            "Getting api %s soc details for device",
+                            api.apisession.nickname,
+                        )
+                        await api.get_device_parm(
+                            siteId=site_id,
+                            paramType=SolixParmType.SOLARBANK_SOC.value,
+                            deviceSn=sn,
+                            fromFile=fromFile,
+                        )
+                        # Fetch ems schedule once and add to each relevant device in site
+                        api._logger.debug(
+                            "Getting api %s ems schedule details for device",
+                            api.apisession.nickname,
+                        )
+                        await api.get_ems_mode(
+                            identifier=site_id,
+                            fromFile=fromFile,
+                        )
                 else:
                     # Note: get_device_load always seems to return SB1 schedule format, which does not contain useful values for the SB2+
                     # Fetch Solarbank 2+ device parameters once per site
@@ -1341,10 +1382,7 @@ async def poll_device_details(  # noqa: C901
                         # Fetch SB3 station details and add to site details, ensure Power Dock systems queried also
                         # NOTE: SB2 systems may respond on stations parms, but do not fully support the station parm changes
                         # NOTE: SB Gen 4 or Home Backup systems may respond with wrong values and should be excluded since they have other parms
-                        if (
-                            int(api.sites.get(site_id, {}).get("power_site_type", 0))
-                            == 13
-                        ):
+                        if power_site_type == 13:
                             api._logger.debug(
                                 "Getting api %s station details for device",
                                 api.apisession.nickname,
@@ -1352,20 +1390,6 @@ async def poll_device_details(  # noqa: C901
                             await api.get_device_parm(
                                 siteId=site_id,
                                 paramType=SolixParmType.SOLARBANK_STATION.value,
-                                deviceSn=sn,
-                                fromFile=fromFile,
-                            )
-                        elif (
-                            int(api.sites.get(site_id, {}).get("power_site_type", 0))
-                            >= 15
-                        ):
-                            api._logger.debug(
-                                "Getting api %s soc details for device",
-                                api.apisession.nickname,
-                            )
-                            await api.get_device_parm(
-                                siteId=site_id,
-                                paramType=SolixParmType.SOLARBANK_SOC.value,
                                 deviceSn=sn,
                                 fromFile=fromFile,
                             )
@@ -1417,23 +1441,12 @@ async def poll_device_details(  # noqa: C901
             elif dev_type in ({SolixDeviceType.HOME_BACKUP.value} - exclude):
                 # Fetch Home Backup device parameters once per site
                 if (
-                    f"{site_id}_{SolixParmType.SOLARBANK_2_SCHEDULE.value}"
+                    f"{site_id}_{SolixParmType.SOLARBANK_SOC.value}"
                     not in queried_sites_parm
                 ):
                     # add queried site ID and parm to skip same queries for other parallel devices in site
                     queried_sites_parm.add(
-                        f"{site_id}_{SolixParmType.SOLARBANK_2_SCHEDULE.value}"
-                    )
-                    # Fetch schedule once and add to each device in site
-                    api._logger.debug(
-                        "Getting api %s schedule details for device",
-                        api.apisession.nickname,
-                    )
-                    await api.get_device_parm(
-                        siteId=site_id,
-                        paramType=SolixParmType.SOLARBANK_2_SCHEDULE.value,
-                        deviceSn=sn,
-                        fromFile=fromFile,
+                        f"{site_id}_{SolixParmType.SOLARBANK_SOC.value}"
                     )
                     api._logger.debug(
                         "Getting api %s soc details for device",
@@ -1443,6 +1456,15 @@ async def poll_device_details(  # noqa: C901
                         siteId=site_id,
                         paramType=SolixParmType.SOLARBANK_SOC.value,
                         deviceSn=sn,
+                        fromFile=fromFile,
+                    )
+                    # Fetch ems schedule once and add to each relevant device in site
+                    api._logger.debug(
+                        "Getting api %s ems schedule details for device",
+                        api.apisession.nickname,
+                    )
+                    await api.get_ems_mode(
+                        identifier=site_id,
                         fromFile=fromFile,
                     )
 

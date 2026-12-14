@@ -29,6 +29,7 @@ from .apitypes import (
     SolixDeviceNames,
     SolixDeviceStatus,
     SolixDeviceType,
+    SolixEmsUsageMode,
     SolixGridStatus,
     SolixNetworkStatus,
     SolixOcppConnectionStatus,
@@ -1104,6 +1105,31 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                                 device["set_system_output_power"] = sys_power
                                 if not devData.get("parallel_home_load") and dev_power:
                                     device["set_output_power"] = dev_power
+                    # EMS schedule is a site wide or standalone device setting. To handle controllable entities per device, the schedule
+                    # is copied to relevant devices and data extracted according to actual time and defined plans
+                    elif key == "ems_schedule" and isinstance(value, dict):
+                        device[key] = dict(value)
+                        # set default presets for no active schedule slot
+                        # TODO: Implement further extracts once respective plan changes are supported
+                        mode_type = value.get("mode_type") or (
+                            SolixEmsUsageMode.standard_ups.value
+                            if SolixDeviceType.PPS.value
+                            else SolixEmsUsageMode.custom.value
+                        )
+                        # define default presets, will be updated if active slot found for mode
+                        device.update(
+                            {
+                                "preset_usage_mode": mode_type,
+                                # "preset_system_output_power": value.get(
+                                #     "default_home_load"
+                                # )
+                                # or SolixDefaults.PRESET_NOSCHEDULE
+                                # if mode_type == SolarbankUsageMode.manual.value
+                                # else 0
+                                # if mode_type == SolarbankUsageMode.smartplugs.value
+                                # else None,
+                            }
+                        )
 
                     # PPS specific keys
                     elif (
@@ -1667,24 +1693,32 @@ class AnkerSolixApi(AnkerSolixBaseApi):
             # always add fixed price
             options.add(SolixPriceTypes.FIXED.value)
             # add options if required plan defined in schedule
-            if sn := next(
-                iter(
-                    (site.get("solarbank_info") or {}).get("solarbank_list")
-                    or (site.get("solarbank_pps_info") or {}).get("pps_list")
-                    or []
-                ),
-                {},
-            ).get("device_sn"):
-                schedule = (self.devices.get(sn) or {}).get("schedule") or {}
+            if site.get("power_site_type", 0) >= 15:
+                # TODO: Add price options once they are clear for newer systems
+                schedule = next(
+                    self.get_ems_mode_site_devices(site_id=siteId).values(), {}
+                ).get("ems_schedule", {})
+                if schedule.get("use_time"):
+                    options.add(SolixPriceTypes.USE_TIME.value)
             else:
-                schedule = {}
-            details = site.get("site_details") or {}
-            if schedule.get(SolarbankRatePlan.use_time) or details.get(
-                SolixPriceTypes.USE_TIME.value
-            ):
-                options.add(SolixPriceTypes.USE_TIME.value)
-            if schedule.get("dynamic_price") or details.get("dynamic_price"):
-                options.add(SolixPriceTypes.DYNAMIC.value)
+                if sn := next(
+                    iter(
+                        (site.get("solarbank_info") or {}).get("solarbank_list")
+                        or (site.get("solarbank_pps_info") or {}).get("pps_list")
+                        or []
+                    ),
+                    {},
+                ).get("device_sn"):
+                    schedule = (self.devices.get(sn) or {}).get("schedule") or {}
+                else:
+                    schedule = {}
+                details = site.get("site_details") or {}
+                if schedule.get(SolarbankRatePlan.use_time) or details.get(
+                    SolixPriceTypes.USE_TIME.value
+                ):
+                    options.add(SolixPriceTypes.USE_TIME.value)
+                if schedule.get("dynamic_price") or details.get("dynamic_price"):
+                    options.add(SolixPriceTypes.DYNAMIC.value)
         return options
 
     async def get_homepage(self, fromFile: bool = False) -> dict:

@@ -796,6 +796,21 @@ class AnkerSolixApiExport:
                     #         payload={"site_id": site_id, "start_time": "00:00", "end_time": "24:00", "type": parmtype},
                     #         replace=[(site_id, "<site_id>")],
                     #     )
+                # Additional exports for site types supporting EMS mode
+                if power_site_type >= 15:
+                    self._logger.info(
+                        "Exporting EMS mode settings...",
+                    )
+                    await self.query(
+                        endpoint=API_ENDPOINTS["get_ems_mode"],
+                        filename=f"{API_FILEPREFIXES['ems_mode']}_{self._randomize(site_id, 'site_id')}.json",
+                        payload={
+                            "identifier_id": site_id,
+                            "scenario_type": 2,
+                        },
+                        replace=[(site_id, "<site_id>")],
+                        admin=admin,
+                    )
 
                 for parmtype in [
                     "1",
@@ -1327,6 +1342,24 @@ class AnkerSolixApiExport:
                         payload={"device_sn": sn},
                         replace=[(sn, "<deviceSn>")],
                         admin=admin,
+                    )
+                # export device EMS mode for standalone device types supporting it
+                if device.get(
+                    "device_pn"
+                ) in SolixDefaults.DEVICE_EMS and not device.get("site_id"):
+                    self._logger.info(
+                        "Exporting device EMS mode for device %s SN %s...",
+                        device.get("name", ""),
+                        self._randomize(sn, "_sn"),
+                    )
+                    await self.query(
+                        endpoint=API_ENDPOINTS["get_ems_mode"],
+                        filename=f"{API_FILEPREFIXES['ems_mode']}_{self._randomize(sn, 'device_sn')}.json",
+                        payload={
+                            "identifier_id": sn,
+                            "scenario_type": 1,
+                        },
+                        replace=[(sn, "<deviceSn>")],
                     )
                 # export device energy for device types supporting it
                 if device.get("device_pn") in SolixDefaults.DEVICE_ENERGY:

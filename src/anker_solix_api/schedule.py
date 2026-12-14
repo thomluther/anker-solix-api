@@ -332,10 +332,14 @@ async def get_device_parm(
     ]:
         # make station updates if parm data is received
         if paramData:
+            # get schedule name
+            power_site_type = int(self.sites.get(siteId, {}).get("power_site_type", 0))
+            schedule_name = "ems_schedule" if power_site_type >= 15 else "schedule"
             # get existing station SN for reuse
-            station_sn = ((self.sites.get(siteId) or {}).get("site_details") or {}).get(
-                "station_sn"
-            ) or ""
+            station_sn = (
+                self.sites.get(siteId, {}).get("site_details", {}).get("station_sn")
+                or ""
+            )
             self._update_site(
                 siteId=siteId,
                 details={"station_settings": paramData, "station_sn": station_sn},
@@ -343,7 +347,7 @@ async def get_device_parm(
             # mark devices as station managed and add missing device settings
             dev_serials.discard(station_sn)
             # copy schedule to physical station device if not existing yet
-            schedule = self.devices.get(station_sn, {}).get("schedule")
+            schedule = self.devices.get(station_sn, {}).get(schedule_name)
             if paramType == SolixParmType.SOLARBANK_STATION.value:
                 # extract legacy SOC limit selection
                 soc_list = paramData.get("soc_list") or []
@@ -357,15 +361,13 @@ async def get_device_parm(
                         break
             for sn in dev_serials:
                 if station_sn and not schedule:
-                    schedule = self.devices.get(sn, {}).get("schedule")
+                    schedule = self.devices.get(sn, {}).get(schedule_name)
                 # generate device parameters to update cache depending on type parm
                 dev_parms = {
                     "device_sn": sn,
                     # station_sn indicates whether logical station is used by site, it will be set to the combiner_box SN if physically available
                     "station_sn": station_sn,
-                    "charge_upper_limit": str(
-                        paramData.get("charge_upper_limit", "")
-                    ),
+                    "charge_upper_limit": str(paramData.get("charge_upper_limit", "")),
                     "discharge_lower_limit": str(
                         paramData.get("discharge_lower_limit", "")
                     ),
@@ -375,11 +377,13 @@ async def get_device_parm(
                     ),
                 }
                 if paramType == SolixParmType.SOLARBANK_SOC.value:
-                    dev_parms.update({
+                    dev_parms.update(
+                        {
                             "soc_calibration_enable": paramData.get(
                                 "soc_calibration_enable"
                             )
-                    })
+                        }
+                    )
                 if paramType == SolixParmType.SOLARBANK_STATION.value:
                     dev_parms.update(
                         {
@@ -391,17 +395,13 @@ async def get_device_parm(
                             ),
                             "power_cutoff_data": soc_list,
                         }
-                        | (
-                            {"power_cutoff": power_cutoff}
-                            if power_cutoff >= 0
-                            else {}
-                        )
+                        | ({"power_cutoff": power_cutoff} if power_cutoff >= 0 else {})
                     )
                 self._update_dev(dev_parms)
             # update physical station device if in use (this cannot be done by power_limit query in site details poller if update triggered by param change)
             if station_sn in self.devices:
                 dev_parms["device_sn"] = station_sn
-                dev_parms["schedule"] = schedule
+                dev_parms[schedule_name] = schedule
                 self._update_dev(dev_parms)
     return data
 

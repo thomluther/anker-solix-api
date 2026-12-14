@@ -188,6 +188,9 @@ API_ENDPOINTS: Final[dict] = {
     # Power endpoints */v1/ai_ems/*
     "get_ai_ems_status": "power_service/v1/ai_ems/get_status",  # Get status of AI learning mode and remaining seconds, works as member, {"site_id": siteId}))
     "get_ai_ems_profit": "power_service/v1/ai_ems/profit",  # Type is unclear, may work as member,  {"site_id": siteId, "start_time": "00:00", "end_time": "24:00", "type": "grid"}))
+    # Power endpoints */v2/ems/*
+    "get_ems_mode": "power_service/v2/ems/get_ems_mode",  # Get EMS mode configuration {"identifier_id": deviceSn, "scenario_type": 1}
+    "set_ems_mode": "power_service/v2/ems/set_ems_mode",  # Set EMS mode configuration {"identifier_id": "SN", "scenario_type": 1, "mode_type": 5,"sub_mode": {"battery_reserve": 0},"use_time": [{"start_time": "00:00", "end_time": "09:00", "type": 1}]}
     # Power endpoints for extender systems with generator
     "get_extender_system_pn_ota": "power_service/v1/app/get_extender_system_pn_ota",  # works for member, get PNs and required? firmware in relation to generator A7320?
     "get_extender_system_list": "power_service/v1/app/get_extender_system_list",  # works for member but empty, may list only systems with generator?
@@ -367,7 +370,7 @@ API_HES_SVC_ENDPOINTS: Final[dict] = {
     'power_service/v1/app/set_oil_consumption_reminder_plan'
     'power_service/v1/app/set_maintain_parts_ignore_reminders'
 
-related to power V2: 14 + 3 used => 17 total
+related to power V2: 14 + 5 used => 19 total
     'power_service/v2/app/get_custom_branch_icon' # get list of branch icons and url
     'power_service/v2/app/get_hardware_relation'# shows empty list, {"sn_list": [deviceSn]}
     'power_service/v2/platform_get_pn_region_code'# {"product_code": "AE103"})) SB4 => {"product_code": "AE103","region_codes": [{"country_code": "DE","states": [{"state_code": "DE","grid_code": 3,"grid_code_name": "VDE-AR-N 4105"}]},...]}
@@ -611,6 +614,7 @@ API_FILEPREFIXES: Final[dict] = {
     "get_dynamic_price_providers": "dynamic_price_providers",
     "get_dynamic_price_details": "dynamic_price_details",
     "get_device_income": "device_income",
+    "get_ems_mode": "ems_mode",
     "get_ai_ems_status": "ai_ems_status",
     "get_ai_ems_profit": "ai_ems_profit",
     "get_tamper_records": "tamper_records",
@@ -1208,7 +1212,7 @@ class SolixDayTypes(StrEnum):
 class SolarbankUsageMode(IntEnum):
     """Int Enumeration for Anker Solix Solarbank 2/3 Power Usage modes."""
 
-    unknown = 0  # AC output based on measured smart meter power
+    unknown = 0
     smartmeter = 1  # AC output based on measured smart meter power
     smartplugs = 2  # AC output based on measured smart plug power
     manual = 3  # manual time plan for home load output
@@ -1217,6 +1221,17 @@ class SolarbankUsageMode(IntEnum):
     # smart_learning = 6  # TODO(SB3): To be confirmed
     smart = 7  # Smart mode for AI based charging and discharging
     time_slot = 8  # Time slot mode for dynamic tariffs
+
+class SolixEmsUsageMode(IntEnum):
+    """Int Enumeration for Anker Solix EMS usage modes."""
+
+    unknown = 0
+    self_consumption = 1  # AC output based on measured smart meter power
+    smart_plugs = 2  # AC output based on measured smart plug power
+    custom = 3  # custom time plan for home load output
+    backup = 4  # This is used to reflect active backup mode in scene_info, but this mode cannot be set directly in schedule and mode is just temporary
+    time_of_use = 5  # TOU plan for seasons, tariffs slots and tariff pricing, includes backup reserve SOC for TOU
+    standard_ups = 12  # PPS Standard mode (UPS), no plan in use
 
 
 @dataclass(frozen=True)
@@ -1815,6 +1830,9 @@ class SolixDefaults:
         # "A1783",  # C2000 Gen 2 # https://github.com/thomluther/ha-anker-solix/issues/690
         # "A1785",  # C2000X Gen 2 # https://github.com/thomluther/ha-anker-solix/issues/690
         "AS220",  # S2000
+    }
+    DEVICE_EMS: ClassVar[set[str]] = {
+        "AS510",  # S5000
     }
 
 
