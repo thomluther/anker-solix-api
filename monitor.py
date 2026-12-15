@@ -2869,20 +2869,15 @@ class AnkerSolixApiMonitor:
                     if m1 or m2:
                         CONSOLE.info(
                             f"{'Bat. ' + str(idx) + ' Status':<{col1}}: {m1 and (c or cm)}{get_enum_name(SolixBatteryStatus, m1, 'unknown' if m1 else '-----').title() + ' (' + (m1 or '-') + ')':<{col2}}{co} "
-                            f"{'Bat. ' + str(idx) + ' SN'}: {m2 and (c or cm)}{m2 or '----------------'}{co}"
-                        )
-                    m1 = cm and str(mqtt.get(f"battery_{idx}_soc", ""))
-                    m2 = cm and str(mqtt.get(f"battery_{idx}_tbd", ""))
-                    if m1 or m2:
-                        CONSOLE.info(
-                            f"{'Bat. ' + str(idx) + ' SOC':<{col1}}: {m1 and (c or cm)}{m1 or '---':>4} {'%':<{col2-5}}{co} "
+                            f"{'Bat. ' + str(idx) + ' SN':<{col3}}: {m2 and (c or cm)}{m2 or '----------------'}{co}"
                         )
                     m1 = cm and str(mqtt.get(f"battery_{idx}_charge_power", ""))
+                    m3 = cm and str(mqtt.get(f"battery_{idx}_soc", ""))
                     m2 = cm and str(mqtt.get(f"battery_{idx}_discharge_power", ""))
                     if m1 or m2:
                         CONSOLE.info(
-                            f"{'Bat. ' + str(idx) + ' Chrg':<{col1}}: {m1 and (c or cm)}{m1 or '----':>4} {unit:<{col2 - 5}}{co} "
-                            f"{'Bat. ' + str(idx) + ' Dischrg'}: {m2 and (c or cm)}{m2 or '----':>4} {unit}{co}"
+                            f"{'Bat. ' + str(idx) + ' Chrg/SOC':<{col1}}: {m1 and (c or cm)}{m1 or '----':>4} {unit} / {m3 and (c or cm)}{m3 or '---':>4} {'%':<{col2 - 14}}{co} "
+                            f"{'Bat. ' + str(idx) + ' Dischrg':<{col3}}: {m2 and (c or cm)}{m2 or '----':>4} {unit}{co}"
                         )
 
             else:
