@@ -1410,7 +1410,7 @@ class SolixSiteType:
     t_20 = SolixDeviceType.SOLARBANK.value  # Main AE103 Solarbank 4 Pro with A17X7, AE1X0, AE1R0, SHEM3, SHEMP3, ECOIR, A17X8, SHPPS
     t_21 = SolixDeviceType.SOLARBANK.value  # Main AE111 Solarbank Max with AE120, A17X7, AE1X0, AE1R0, SHEM3, SHEMP3, ECOIR, A17X8, SHPPS
     t_22 = (
-        SolixDeviceType.SOLARBANK_PPS.value
+        SolixDeviceType.PPS.value
     )  # AS510 S5000 Portable Power Station with A17X7US
     t_25 = (
         SolixDeviceType.HES.value
@@ -1498,13 +1498,13 @@ class SolixDeviceCategory:
     )  # SOLIX C2000X Gen 2 PPS with Smart Meter support
     A1790: str = SolixDeviceType.PPS.value  # SOLIX F3800 PPS
     A1790P: str = SolixDeviceType.PPS.value  # SOLIX F3800 Plus PPS
+    AS510: str = (
+        SolixDeviceType.PPS.value
+    )  # SOLIX S5000 PPS with SM support (US Market)
     # Solarbank PPS devices
     A1782: str = (
         SolixDeviceType.SOLARBANK_PPS.value
     )  # SOLIX F3000 PPS with SM support (US Market)
-    AS510: str = (
-        SolixDeviceType.SOLARBANK_PPS.value
-    )  # SOLIX S5000 PPS with SM support (US Market)
     # Power Panels (Home_backup)
     A17B1: str = (
         SolixDeviceType.POWERPANEL.value

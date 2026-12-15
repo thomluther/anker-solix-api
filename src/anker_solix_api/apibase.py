@@ -793,14 +793,17 @@ class AnkerSolixBaseApi:
                                 "current",
                                 "power_factor",
                             ]
-                            or (str(key).startswith(
-                                (
-                                    "voltage_",
-                                    "charge_voltage_",
-                                    "current_",
-                                    "system_output_current_",
+                            or (
+                                str(key).startswith(
+                                    (
+                                        "voltage_",
+                                        "charge_voltage_",
+                                        "current_",
+                                        "system_output_current_",
+                                    )
                                 )
-                            ) and not str(key).endswith(("_mode", "_status")))
+                                and not str(key).endswith(("_mode", "_status"))
+                            )
                             or str(key).endswith(("_voltage", "_current"))
                             or (
                                 str(key).startswith(("usb", "dc_12v", "powerbank"))
@@ -3302,7 +3305,13 @@ class AnkerSolixBaseApi:
                 options.add(SolixEmsUsageMode.standard_ups.name)
             # Add TOU mode for devices supporting it
             options.add(SolixEmsUsageMode.self_consumption.name)
-            options.add(SolixEmsUsageMode.backup.name)
+            # Add backup option (overlay mode) if manual disaster is supported
+            if "manual_disaster_status" in (
+                site.get("site_details", {}).get("device_disaster_status")
+                or device.get("device_disaster_status")
+                or {}
+            ):
+                options.add(SolixEmsUsageMode.backup.name)
             options.add(SolixEmsUsageMode.time_of_use.name)
             # Add smart plugs usage mode if smart plugs installed
             if (site.get("smart_plug_info") or {}).get("smartplug_list"):
@@ -3319,7 +3328,8 @@ class AnkerSolixBaseApi:
         """Set the EMS mode for a system or standalone device.
 
         id_type: 1 for device identifier, 2 for site identifier, default None for auto detect from identifier format
-        usage_mode must be a defined SolixEmsUsageMode name or value and be an allowed usage mode option for the device or system
+        usage_mode must be a defined SolixEmsUsageMode name or value and be an allowed usage mode option for the device or system.
+        If usage mode requires a plan or sub_mode, those must be added to the payload, otherwise the plan may get wiped upon setting the mode.
         Returns the refreshed EMS mode info or False upon error
         """
 
@@ -3348,25 +3358,39 @@ class AnkerSolixBaseApi:
             "identifier_id": identifier,
             "scenario_type": id_type,
         }
+        # use different path for manual backup mode activation
+        if usage_mode == SolixEmsUsageMode.backup:
+            return self.set_manual_backup(
+                identifier=identifier, id_type=id_type, enable=True, toFile=toFile
+            )
         # get list of affected devices and update them
         if id_type == 1:
             devices = {identifier: self.devices.get(identifier, {})}
         else:
             devices = self.get_ems_mode_site_devices(site_id=identifier)
+        device = next(devices.values(), {})
+        # get cached schedule for modifications
+        schedule = device.get("ems_schedule") or {}
+        # added required payload options depending on selected mode
+        filedata = {}
+        if usage_mode == SolixEmsUsageMode.custom:
+            filedata["sub_mode"] = schedule.get("sub_mode") or {}
+            filedata["custom_rate_plan_info"] = (
+                schedule.get("custom_rate_plan_info") or {}
+            )
+        elif usage_mode == SolixEmsUsageMode.time_of_use:
+            filedata["sub_mode"] = schedule.get("sub_mode") or {}
+            filedata["use_time"] = schedule.get("use_time") or []
+        filedata["mode_type"] = usage_mode
         if toFile:
             # change only relevant parts of existing status
-            if id_type == 1:
-                filedata = devices.get(identifier, {}).get("ems_schedule") or {}
-            else:
-                filedata = next(devices.values(), {}).get("ems_schedule", {})
-            filedata["mode_type"] = usage_mode
             if not await self.apisession.saveToFile(
                 Path(self.testDir())
                 / f"{API_FILEPREFIXES['get_ems_mode']}_modified_{identifier}.json",
                 data={
                     "code": 0,
                     "msg": "success!",
-                    "data": json.dumps(filedata, separators=(",", ":")),
+                    "data": json.dumps(schedule | filedata, separators=(",", ":")),
                 },
             ):
                 return {}
@@ -3375,7 +3399,7 @@ class AnkerSolixBaseApi:
                 await self.apisession.request(
                     "post",
                     API_ENDPOINTS["set_ems_mode"],
-                    json=data,
+                    json=data | filedata,
                 )
             ).get("code")
             if not isinstance(code, int) or int(code) != 0:

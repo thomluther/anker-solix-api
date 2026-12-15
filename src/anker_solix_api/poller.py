@@ -938,7 +938,14 @@ async def poll_sites(  # noqa: C901
                 await api.get_device_energy_offset(deviceSn=sn, fromFile=fromFile)
             )
         # as time progressed, update actual pps_use_time presets from a cached PPS device if available
-        if device.get("pps_use_time") is not None:
+        if "ems_schedule" in device:
+            api._update_dev(
+                {
+                    "device_sn": sn,
+                    "ems_schedule": device.get("ems_schedule"),
+                }
+            )
+        elif "pps_use_time" in device:
             api._update_dev(
                 {
                     "device_sn": sn,
@@ -1493,12 +1500,22 @@ async def poll_device_details(  # noqa: C901
                     await api.get_device_disaster(
                         identifier=sn, id_type=1, fromFile=fromFile
                     )
-                # Fetch PPS TOU plan (pps_use_time) attribute
                 # Only owned (admin) devices can query device attributes, shared devices have no permission (Anker Could Bug?)
+                # Fetch PPS TOU plan (pps_use_time) attribute
                 if device.get("is_admin"):
+                    attributes = ["ip_region", "currency"]
+                    if device.get("device_pn") in SolixDefaults.DEVICE_EMS:
+                        # new usage mode support through api calls
+                        await api.get_ems_mode(
+                            identifier=sn,
+                            fromFile=fromFile,
+                        )
+                    else:
+                        # legacy time of use support
+                        attributes.append("pps_use_time")
                     await api.get_device_attributes(
                         deviceSn=sn,
-                        attributes=["pps_use_time", "ip_region", "currency"],
+                        attributes=attributes,
                         fromFile=fromFile,
                     )
             # fetch account currency list once for TOU price unit options
