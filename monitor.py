@@ -36,10 +36,12 @@ from anker_solix_api.apitypes import (
     SolixChargerUsageMode,
     SolixClockMode,
     SolixConnectionStatus,
+    SolixCoolingMode,
     SolixCpSignalStatus,
     SolixDeviceType,
     SolixDisasterStatus,
     SolixDisplayTimeoutMode,
+    SolixDoorStatus,
     SolixEvChargerSolarMode,
     SolixEvChargerStatus,
     SolixEvChargerWipeMode,
@@ -69,6 +71,7 @@ from anker_solix_api.apitypes import (
     SolixSwitchModeV2,
     SolixTariffTypes,
     SolixVehicle,
+    SolixVoltageProtectionMode,
     SolixWorkingStatus,
 )
 from anker_solix_api.errors import AnkerSolixError
@@ -915,6 +918,7 @@ class AnkerSolixApiMonitor:
                     )
 
             if devtype == SolixDeviceType.COMBINER_BOX.value:
+                fa_unit = bool(mqtt.get("temp_unit_fahrenheit"))
                 CONSOLE.info(
                     f"{'Cloud Status':<{col1}}: {str(dev.get('status_desc', '-------')).capitalize():<{col2}} "
                     f"{'Status Code':<{col3}}: {dev.get('status', '-')!s}"
@@ -1051,7 +1055,7 @@ class AnkerSolixApiMonitor:
                         if m6 and mqtt.get("temp_unit_fahrenheit"):
                             m6 = f"{float(m6) * 9 / 5 + 32:>4} °F"
                         else:
-                            m6 = f"{m6 or '---':>4} {'°F' if mqtt.get('temp_unit_fahrenheit') else '°C'}"
+                            m6 = f"{m6 or '---':>4} {'°F' if fa_unit else '°C'}"
                         CONSOLE.info(
                             f"{'Dev ' + str(i) + ('   [' + (c or cm) + m3 + co + ']' if m3 else ''):<{col1}}: "
                             f"{m1 and (c or cm)}{m1 + (' (' + m5 + ')' if m5 else ''):<{col2}}{co} "
@@ -1183,6 +1187,7 @@ class AnkerSolixApiMonitor:
                 SolixDeviceType.HOME_BACKUP.value,
             ]:
                 unit = dev.get("power_unit", "W")
+                fa_unit = bool(mqtt.get("temp_unit_fahrenheit"))
                 CONSOLE.info(
                     f"{'Cloud Status':<{col1}}: {str(dev.get('status_desc', '-------')).capitalize():<{col2}} "
                     f"{'Status Code':<{col3}}: {dev.get('status', '-')!s}"
@@ -1239,7 +1244,7 @@ class AnkerSolixApiMonitor:
                     if m4 and mqtt.get("temp_unit_fahrenheit"):
                         m4 = f"{float(m4) * 9 / 5 + 32:>4} °F"
                     else:
-                        m4 = f"{m4 or '---':>4} {'°F' if mqtt.get('temp_unit_fahrenheit') else '°C'}"
+                        m4 = f"{m4 or '---':>4} {'°F' if fa_unit else '°C'}"
                     CONSOLE.info(
                         f"{'Battery SoC/SoH':<{col1}}: {m1 and c}{soc} /{m3 and (c or cm)}{m3 or ' --.-':>6} {'%':<{col2 - 15}}{co} "
                         f"{'Min SoC / Temp':<{col3}}: {m2 and (c or cm)}{m2 or (dev.get('power_cutoff') or dev.get('output_cutoff_data') or '--')!s:>4} %{co} "
@@ -1280,7 +1285,7 @@ class AnkerSolixApiMonitor:
                     if m3 and mqtt.get("temp_unit_fahrenheit"):
                         tmp = f"{float(m3) * 9 / 5 + 32:>4} °F"
                     else:
-                        tmp = f"{m3 or '---':>4} {'°F' if mqtt.get('temp_unit_fahrenheit') else '°C'}"
+                        tmp = f"{m3 or '---':>4} {'°F' if fa_unit else '°C'}"
                     CONSOLE.info(
                         f"{'Main Bat SN':<{col1}}: {m1 and (c or cm)}{m1:<{col2}}{co} "
                         f"{'Main SoC/Temp':<{col3}}: {m2 and (c or cm)}{m2 or '---':>4} %{co} /{m3 and (c or cm)}{tmp}{co}"
@@ -1296,7 +1301,7 @@ class AnkerSolixApiMonitor:
                         if m3 and mqtt.get("temp_unit_fahrenheit"):
                             tmp = f"{float(m3) * 9 / 5 + 32:>4} °F"
                         else:
-                            tmp = f"{m3 or '---':>4} {'°F' if mqtt.get('temp_unit_fahrenheit') else '°C'}"
+                            tmp = f"{m3 or '---':>4} {'°F' if fa_unit else '°C'}"
                         CONSOLE.info(
                             f"{'Exp. ' + str(i) + ' SN':<{col1}}: {m1 and (c or cm)}{m1:<{col2}}{co} "
                             f"{'Exp. ' + str(i) + ' SoC/Temp':<{col3}}: {m2 and (c or cm)}{m2 or '---':>4} %{co} /{m3 and (c or cm)}{tmp}{co}"
@@ -2052,7 +2057,9 @@ class AnkerSolixApiMonitor:
                 SolixDeviceType.SOLARBANK_PPS.value,
                 SolixDeviceType.CHARGER.value,
                 SolixDeviceType.POWERBANK.value,
+                SolixDeviceType.POWERCOOLER.value,
             ]:
+                fa_unit = bool(mqtt.get("temp_unit_fahrenheit"))
                 if m2 := str(dev.get("status", "")):
                     CONSOLE.info(
                         f"{'Cloud Status':<{col1}}: {str(dev.get('status_desc', '-------')).capitalize():<{col2}} "
@@ -2315,10 +2322,10 @@ class AnkerSolixApiMonitor:
                     soc = f"{m1:>4} %"
                     m2 = cm and str(mqtt.get("temperature", ""))
                     batstr = "Main B." if "main_battery_soc" in mqtt else "Battery"
-                    if m2 and mqtt.get("temp_unit_fahrenheit"):
+                    if m2 and fa_unit:
                         m2 = f"{float(m2) * 9 / 5 + 32:>4} °F"
                     else:
-                        m2 = f"{m2 or '---':>4} {'°F' if mqtt.get('temp_unit_fahrenheit') else '°C'}"
+                        m2 = f"{m2 or '---':>4} {'°F' if fa_unit else '°C'}"
                     if m3 := cm and mqtt.get("battery_soh", ""):
                         m3 = f"{float(m3):6.1f}"
                     CONSOLE.info(
@@ -2329,10 +2336,10 @@ class AnkerSolixApiMonitor:
                     if m1 := cm and mqtt.get(f"exp_{i}_soc", ""):
                         soc = f"{m1 or '---':>4} %"
                         m3 = cm and mqtt.get(f"exp_{i}_temperature", "")
-                        if m3 and mqtt.get("temp_unit_fahrenheit"):
+                        if m3 and fa_unit:
                             m3 = f"{float(m3) * 9 / 5 + 32:>4} °F"
                         else:
-                            m3 = f"{m3 or '---':>4} {'°F' if mqtt.get('temp_unit_fahrenheit') else '°C'}"
+                            m3 = f"{m3 or '---':>4} {'°F' if fa_unit else '°C'}"
                         if m2 := cm and mqtt.get(f"exp_{i}_soh", ""):
                             m2 = f"{float(m2):5.1f}"
                         m4 = dev.get(f"exp_{i}_size", "")
@@ -2662,10 +2669,10 @@ class AnkerSolixApiMonitor:
                 m3 = cm and str(mqtt.get("temperature", ""))
                 m2 = cm and str(mqtt.get("charger_mode", ""))
                 if (m3 and devtype == SolixDeviceType.CHARGER.value) or str(m1) or m2:
-                    if m3 and mqtt.get("temp_unit_fahrenheit"):
+                    if m3 and fa_unit:
                         m3 = f"{float(m3) * 9 / 5 + 32:>4} °F"
                     else:
-                        m3 = f"{m3 or '---':>4} {'°F' if mqtt.get('temp_unit_fahrenheit') else '°C'}"
+                        m3 = f"{m3 or '---':>4} {'°F' if fa_unit else '°C'}"
                     CONSOLE.info(
                         f"{'Device / Temp':<{col1}}: {str(m1) and (c or cm)}{get_enum_name(SolixSwitchMode, m1, str(m1) or '---').upper() + ' / ' + m3:<{col2}}{co} "
                         f"{'Charger Mode':<{col3}}: {m2 and (c or cm)}{get_enum_name(SolixChargerMode, m2, 'Unknown (' + str(m2) + ')').capitalize()}{co}"
@@ -2745,7 +2752,7 @@ class AnkerSolixApiMonitor:
                     if m4 and mqtt.get("temp_unit_fahrenheit"):
                         m4 = f"{float(m4) * 9 / 5 + 32:>4} °F"
                     else:
-                        m4 = f"{m4 or '---':>4} {'°F' if mqtt.get('temp_unit_fahrenheit') else '°C'}"
+                        m4 = f"{m4 or '---':>4} {'°F' if fa_unit else '°C'}"
                     CONSOLE.info(
                         f"{('Dev 1   [' + (c or cm) + (m3 or '-----') + co + ']'):<{col1}}: {(c or cm)}{(m1 or '-' * 17):<{col2}}{co} "
                         f"{'Dev 1 SoC / Tmp':<{col3}}: {(c or cm)}{soc} / {m4}{co}"
@@ -2824,6 +2831,58 @@ class AnkerSolixApiMonitor:
                         CONSOLE.info(f"{'-' * 80}")
                         common.print_pps_schedule(
                             {"ac_output_schedule": schedule}, c or cm
+                        )
+                for idx in range(1, 3):
+                    m1 = cm and mqtt.get(f"zone_{idx}_switch", "")
+                    m4 = cm and str(mqtt.get(f"zone_{idx}_target_temperature", ""))
+                    m2 = cm and str(mqtt.get(f"zone_{idx}_temperature", ""))
+                    if str(m1) or m2 or m4:
+                        if m2 and fa_unit:
+                            m2 = f"{float(m2):>4} °F"
+                        else:
+                            m2 = f"{m2 or '---':>4} {'°F' if fa_unit else '°C'}"
+                        if m4 and fa_unit:
+                            m4 = f"{float(m4):>4} °F"
+                        else:
+                            m4 = f"{m4 or '---':>4} {'°F' if fa_unit else '°C'}"
+                        CONSOLE.info(
+                            f"{'Zone ' + str(idx) + ' Switch':<{col1}}: {str(m1) and (c or cm)}{get_enum_name(SolixSwitchMode, m1, str(m1) or '---').upper():<{col2}}{co} "
+                            f"{'Zone ' + str(idx) + ' Temp.':<{col3}}: {m2 and (c or cm)}{m2}{co} (Tgt: {m4 and (c or cm)}{m4}{co})"
+                        )
+                m1 = cm and str(mqtt.get("cooling_mode", ""))
+                m2 = cm and str(mqtt.get("voltage_protection_mode", ""))
+                if m1 or m2:
+                    CONSOLE.info(
+                        f"{'Cooling Mode':<{col1}}: {m1 and (c or cm)}{get_enum_name(SolixCoolingMode, m1, m1 or '----').title():<{col2}}{co} "
+                        f"{'Volt Prot Mode':<{col3}}: {m2 and (c or cm)}{get_enum_name(SolixVoltageProtectionMode, m2, m2 or '----').title()}{co}"
+                    )
+                m1 = cm and str(mqtt.get("door_1_status", ""))
+                m2 = cm and str(mqtt.get("door_2_status", ""))
+                if m1 or m2:
+                    CONSOLE.info(
+                        f"{'Door 1 Status':<{col1}}: {m1 and (c or cm)}{get_enum_name(SolixDoorStatus, m1, m1 or '----').title():<{col2}}{co} "
+                        f"{'Door 2 Status':<{col3}}: {m2 and (c or cm)}{get_enum_name(SolixDoorStatus, m2, m2 or '----').title()}{co}"
+                    )
+                for idx in range(1, 3):
+                    m1 = cm and str(mqtt.get(f"battery_{idx}_status", ""))
+                    m2 = cm and str(mqtt.get(f"battery_{idx}_sn", ""))
+                    if m1 or m2:
+                        CONSOLE.info(
+                            f"{'Bat. ' + str(idx) + ' Status':<{col1}}: {m1 and (c or cm)}{get_enum_name(SolixBatteryStatus, m1, 'unknown' if m1 else '-----').title() + ' (' + (m1 or '-') + ')':<{col2}}{co} "
+                            f"{'Bat. ' + str(idx) + ' SN'}: {m2 and (c or cm)}{m2 or '----------------'}{co}"
+                        )
+                    m1 = cm and str(mqtt.get(f"battery_{idx}_soc", ""))
+                    m2 = cm and str(mqtt.get(f"battery_{idx}_tbd", ""))
+                    if m1 or m2:
+                        CONSOLE.info(
+                            f"{'Bat. ' + str(idx) + ' SOC':<{col1}}: {m1 and (c or cm)}{m1 or '---':>4} {'%':<{col2-5}}{co} "
+                        )
+                    m1 = cm and str(mqtt.get(f"battery_{idx}_charge_power", ""))
+                    m2 = cm and str(mqtt.get(f"battery_{idx}_discharge_power", ""))
+                    if m1 or m2:
+                        CONSOLE.info(
+                            f"{'Bat. ' + str(idx) + ' Chrg':<{col1}}: {m1 and (c or cm)}{m1 or '----':>4} {unit:<{col2 - 5}}{co} "
+                            f"{'Bat. ' + str(idx) + ' Dischrg'}: {m2 and (c or cm)}{m2 or '----':>4} {unit}{co}"
                         )
 
             else:

@@ -2526,13 +2526,31 @@ _A1790_0410 = {
     "a2": {
         BYTES: {
             "00": {
-                NAME: "power_panel_sn",
+                NAME: "station_sn",  # Power Panel SN if attached
                 LENGTH: 16,
                 TYPE: DeviceHexDataTypes.str.value,
             },
         }
     },
     "a3": {
+        BYTES: {
+            "00": {
+                NAME: "device_sn",
+                LENGTH: 16,
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+            "19": {
+                NAME: "battery_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "20": {
+                NAME: "temperature",
+                SIGNED: True,
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+        }
+    },
+    "a4": {
         BYTES: {
             "00": {
                 NAME: "device_1_sn",
@@ -2550,26 +2568,8 @@ _A1790_0410 = {
             },
         }
     },
-    "a4": {
-        BYTES: {
-            "00": {
-                NAME: "device_2_sn",
-                LENGTH: 16,
-                TYPE: DeviceHexDataTypes.str.value,
-            },
-            "19": {
-                NAME: "device_2_soc",
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "20": {
-                NAME: "device_2_temperature",
-                SIGNED: True,
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-        }
-    },
-    "a5": {NAME: "device_1_pn"},
-    "a6": {NAME: "device_2_pn"},
+    "a5": {NAME: "device_pn"},
+    "a6": {NAME: "device_1_pn"},
     "fe": {NAME: "msg_timestamp"},
 }
 
@@ -5447,11 +5447,97 @@ _A17A5_0405 = {
     TOPIC: "param_info",
     "a2": {NAME: "device_sn"},
     "a4": {NAME: "device_pn"},
+    "a5": {NAME: "zone_1_switch"},  # 0 off, 1 on
+    "a6": {
+        NAME: "zone_1_target_temperature",
+        SIGNED: True,
+    },  # Full degrees in actual temp unit!
+    "a7": {
+        NAME: "zone_1_temperature",
+        SIGNED: True,
+    },  # Full degrees in actual temp unit!
+    "a8": {NAME: "zone_2_switch"},  # 0 off, 1 on
+    "a9": {
+        NAME: "zone_2_target_temperature",
+        SIGNED: True,
+    },  # Full degrees in actual temp unit!
+    "aa": {
+        NAME: "zone_2_temperature",
+        SIGNED: True,
+    },  # Full degrees in actual temp unit!
+    "ab": {NAME: "cooling_mode"},  # 0 Eco, 1 Smart, 2 Max
+    "ac": {
+        TYPE: DeviceHexDataTypes.bin.value,
+        BYTES: {
+            "00": [
+                {
+                    NAME: "door_1_status",  # left door closed (0), Open (1)
+                    MASK: 0x01,
+                },
+                {
+                    NAME: "door_2_status",  # right door closed (0), Open (1)
+                    MASK: 0x02,
+                },
+            ],
+        },
+    },
+    "ad": {NAME: "display_mode"},  # Brightness: Low (1), Medium (2), High (3)
+    "ae": {NAME: "display_switch"},  # Off (0) or On (1)
+    "af": {NAME: "voltage_protection_mode"},  # Low (0), Medium (1), High (2)
+    "b0": {
+        NAME: "temp_unit_fahrenheit"
+    },  # a6/a7/a9/aa values are reported in this unit (34/33/0/0 °F became 1/1/-17/-17 °C on switching)
+    "b1": {NAME: "ac_input_power"},
+    "b2": {NAME: "dc_input_power"},
+    "b5": {NAME: "sw_version", TYPE: DeviceHexDataTypes.sile.value, "values": 4},
+    "b6": {NAME: "mcu_version", TYPE: DeviceHexDataTypes.sile.value, "values": 4},
     "d0": {
+        # battery 1 field (right slot), only one battery supplies the cooler at a time
         BYTES: {
             "01": {
-                NAME: "unknown_sn_d0",
+                NAME: "battery_1_sn",
                 TYPE: DeviceHexDataTypes.str.value,
+            },
+            "29": {
+                NAME: "battery_1_status",  # 0 standby, 1 charge, 2 discharge, 3 sleep, 4 missing; 5 seen in a single message at the moment SoC dropped from 100 to 99 %
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "30": {
+                NAME: "battery_1_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "31": {
+                NAME: "battery_1_charge_power",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "33": {
+                NAME: "battery_1_discharge_power",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
+    "d1": {
+        # battery 2 field (left slot), only one battery supplies the cooler at a time
+        BYTES: {
+            "01": {
+                NAME: "battery_2_sn",
+                TYPE: DeviceHexDataTypes.str.value,
+            },
+            "29": {
+                NAME: "battery_2_status",  # 0 standby, 1 charge, 2 discharge, 3 sleep, 4 missing; 5 seen in a single message at the moment SoC dropped from 100 to 99 %
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "30": {
+                NAME: "battery_2_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "31": {
+                NAME: "battery_2_charge_power",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "33": {
+                NAME: "battery_2_discharge_power",
+                TYPE: DeviceHexDataTypes.sile.value,
             },
         }
     },
@@ -8147,6 +8233,95 @@ SOLIXMQTTMAP: Final[dict] = {
     },
     # Power Cooler Everfrost 2 58L
     "A17A5": {
+        "004c": CMD_DISPLAY_MODE  # Display brightness: Low (1), Medium (2), High (3)
+        | {
+            "a2": {
+                **CMD_DISPLAY_MODE["a2"],
+                VALUE_OPTIONS: {"low": 1, "medium": 2, "high": 3},
+            }
+        },
+        "0050": CMD_TEMP_UNIT,  # Temperature unit switch: Celsius (0) or Fahrenheit (1)
+        "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
+        "0080": {
+            # zone command group
+            COMMAND_LIST: [
+                SolixMqttCommands.zone_1_switch,  # field a2
+                SolixMqttCommands.zone_1_temperature,  # field a3
+                SolixMqttCommands.zone_2_switch,  # field a4
+                SolixMqttCommands.zone_2_temperature,  # field a5
+            ],
+            SolixMqttCommands.zone_1_switch: CMD_COMMON
+            | {
+                "a2": CMD_SWITCH["a2"]
+                | {
+                    NAME: "set_zone_1_switch",  # Off (0), On (1)
+                    STATE_NAME: "zone_1_switch",
+                },
+            },
+            SolixMqttCommands.zone_1_temperature: CMD_COMMON
+            | {
+                "a3": {
+                    NAME: "set_zone_1_target_temperature",  # value in actual temp unit!
+                    STATE_NAME: "zone_1_target_temperature",
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    SIGNED: True,
+                    VALUE_MIN: -127,
+                    VALUE_MAX: 127,
+                    VALUE_STEP: 1,
+                },
+            },
+            SolixMqttCommands.zone_2_switch: CMD_COMMON
+            | {
+                "a4": CMD_SWITCH["a2"]
+                | {
+                    NAME: "set_zone_2_switch",  # Off (0), On (1)
+                    STATE_NAME: "zone_2_switch",
+                },
+            },
+            SolixMqttCommands.zone_2_temperature: CMD_COMMON
+            | {
+                "a5": {
+                    NAME: "set_zone_2_target_temperature",  # value in actual temp unit!
+                    STATE_NAME: "zone_2_target_temperature",
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    SIGNED: True,
+                    VALUE_MIN: -127,
+                    VALUE_MAX: 127,
+                    VALUE_STEP: 1,
+                },
+            },
+        },
+        "0081": CMD_COMMON
+        | {
+            # Command: Cooling mode, field a2
+            COMMAND_NAME: SolixMqttCommands.cooling_mode,
+            "a2": {
+                NAME: "set_cooling_mode",  # Eco (0), Smart (1), Max (2)
+                TYPE: DeviceHexDataTypes.ui.value,
+                STATE_NAME: "cooling_mode",
+                VALUE_OPTIONS: {
+                    "eco": 0,
+                    "smart": 1,
+                    "max": 2,
+                },
+            },
+        },
+        "0082": CMD_DISPLAY_SWITCH,  # Display always on switch: Disabled (0) or Enabled (1)
+        "0083": CMD_COMMON
+        | {
+            # Command: Voltage protection mode
+            COMMAND_NAME: SolixMqttCommands.voltage_protection_mode,
+            "a2": {
+                NAME: "set_voltage_protection_mode",  # low (0), medium (1), high (2)
+                TYPE: DeviceHexDataTypes.ui.value,
+                STATE_NAME: "voltage_protection_mode",
+                VALUE_OPTIONS: {
+                    "mow": 0,
+                    "medium": 1,
+                    "high": 2,
+                },
+            },
+        },
         # Interval: Unknown
         "0405": _A17A5_0405,
         # Interval: Irregular, triggered on app actions, no fixed interval

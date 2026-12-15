@@ -33,6 +33,15 @@ FEATURES = {
     SolixMqttCommands.ac_output_switch: MODELS,
     # SolixMqttCommands.plug_schedule: MODELS, # Complex command with multiple parameters
     SolixMqttCommands.plug_delayed_toggle: MODELS,  # Complex command with multiple parameters
+    SolixMqttCommands.temp_unit_switch: MODELS,
+    SolixMqttCommands.display_mode_select: MODELS,
+    SolixMqttCommands.display_switch: MODELS,
+    SolixMqttCommands.zone_1_switch: MODELS,
+    SolixMqttCommands.zone_2_switch: MODELS,
+    SolixMqttCommands.zone_1_temperature: MODELS,
+    SolixMqttCommands.zone_2_temperature: MODELS,
+    SolixMqttCommands.cooling_mode: MODELS,
+    SolixMqttCommands.voltage_protection_mode: MODELS,
 }
 
 

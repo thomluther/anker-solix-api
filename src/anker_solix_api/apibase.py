@@ -608,6 +608,7 @@ class AnkerSolixBaseApi:
                                             "pps_",
                                             "charger_",
                                             "ac_adapter_",
+                                            "battery_",
                                         )
                                     )
                                     and (key.endswith(("_sn", "_pn", "_type")))
@@ -702,7 +703,7 @@ class AnkerSolixBaseApi:
                             ]
                             or (key.endswith("_limit"))
                             or (
-                                key.startswith(("device_", "pv_"))
+                                key.startswith(("device_", "pv_", "battery_", "zone_"))
                                 and (
                                     key.endswith(
                                         (
@@ -792,14 +793,14 @@ class AnkerSolixBaseApi:
                                 "current",
                                 "power_factor",
                             ]
-                            or str(key).startswith(
+                            or (str(key).startswith(
                                 (
                                     "voltage_",
                                     "charge_voltage_",
                                     "current_",
                                     "system_output_current_",
                                 )
-                            )
+                            ) and not str(key).endswith(("_mode", "_status")))
                             or str(key).endswith(("_voltage", "_current"))
                             or (
                                 str(key).startswith(("usb", "dc_12v", "powerbank"))

@@ -1958,6 +1958,7 @@ class SolixBatteryStatus(StrEnum):
     charging = "1"
     discharging = "2"
     sleep = "3"
+    missing = "4"
     unknown = "unknown"
 
 
@@ -2400,6 +2401,29 @@ class SolixCircuitPriority(StrEnum):
     must_have = "1"
     nice_to_have = "2"
     not_required = "3"
+    unknown = "unknown"
+
+class SolixDoorStatus(StrEnum):
+    """Str Enumeration for Solix Door status."""
+
+    closed = "0"
+    open = "1"
+    unknown = "unknown"
+
+class SolixCoolingMode(StrEnum):
+    """Str Enumeration for Solix Cooling Mode."""
+
+    eco = "0"
+    smart = "1"
+    max = "2"
+    unknown = "unknown"
+
+class SolixVoltageProtectionMode(StrEnum):
+    """Str Enumeration for Solix Voltage Protection Mode."""
+
+    low = "0"
+    medium = "1"
+    high = "2"
     unknown = "unknown"
 
 

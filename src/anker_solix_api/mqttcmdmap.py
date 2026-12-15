@@ -246,6 +246,12 @@ class SolixMqttCommands:
     backup_charge_timestamps: str = "backup_charge_timestamps"
     hb_power_limits: str = "hb_power_limits"
     ac_socket_always_on_switch: str = "ac_socket_always_on_switch"
+    zone_1_switch: str = "zone_1_switch"
+    zone_2_switch: str = "zone_2_switch"
+    zone_1_temperature: str = "zone_1_temperature"
+    zone_2_temperature: str = "zone_2_temperature"
+    cooling_mode: str = "cooling_mode"
+    voltage_protection_mode: str = "voltage_protection_mode"
     tbd_switch: str = "tbd_switch"
 
     def asdict(self) -> dict:

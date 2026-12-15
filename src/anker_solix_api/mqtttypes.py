@@ -220,7 +220,7 @@ class DeviceHexDataField:
                     < b"10"
                 ):
                     # Set potential type and value depending on length bytes
-                    self.f_type = hexbytes[1 + self._len_bytes : 2 + self._len_bytes]
+                    self.f_type = bytearray(hexbytes[1 + self._len_bytes : 2 + self._len_bytes])
                     self.f_value = hexbytes[
                         2 + self._len_bytes : 1 + self._len_bytes + self.f_length
                     ]
@@ -349,7 +349,7 @@ class DeviceHexDataField:
             fieldmap = {}
         if self.f_name:
             # consider type belongs to value if excluded
-            f_type = self.f_type.copy()
+            f_type = bytearray(self.f_type).copy()
             f_value = self.f_value.copy()
             # include type in value if specified or description length demands for it
             if (
