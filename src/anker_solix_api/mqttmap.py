@@ -5285,11 +5285,11 @@ _AS510_0421 = {
         # Api (power_service/v2/ems/set_ems_mode), never published from here.
         BYTES: {
             "00": {
-                NAME: "active_tariff?",  # 0x0c in every frame, outside the 0-3 option set
+                NAME: "active_tariff?",  # 0x0c idle, 0x05 with an active plan; outside the 0-3 option set
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "usage_mode?",  # 0x0c in every frame, outside the 0-3 option set
+                NAME: "usage_mode?",  # 0x0c idle, 0x05 with an active plan; outside the 0-3 option set
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "03": {
