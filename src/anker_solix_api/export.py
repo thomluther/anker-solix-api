@@ -803,7 +803,7 @@ class AnkerSolixApiExport:
                     )
                     await self.query(
                         endpoint=API_ENDPOINTS["get_ems_mode"],
-                        filename=f"{API_FILEPREFIXES['ems_mode']}_{self._randomize(site_id, 'site_id')}.json",
+                        filename=f"{API_FILEPREFIXES['get_ems_mode']}_{self._randomize(site_id, 'site_id')}.json",
                         payload={
                             "identifier_id": site_id,
                             "scenario_type": 2,
@@ -1354,7 +1354,7 @@ class AnkerSolixApiExport:
                     )
                     await self.query(
                         endpoint=API_ENDPOINTS["get_ems_mode"],
-                        filename=f"{API_FILEPREFIXES['ems_mode']}_{self._randomize(sn, 'device_sn')}.json",
+                        filename=f"{API_FILEPREFIXES['get_ems_mode']}_{self._randomize(sn, 'device_sn')}.json",
                         payload={
                             "identifier_id": sn,
                             "scenario_type": 1,
