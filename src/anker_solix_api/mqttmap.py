@@ -7721,12 +7721,13 @@ SOLIXMQTTMAP: Final[dict] = {
                 SolixMqttCommands.ac_fast_charge_switch,  # field a7
                 SolixMqttCommands.ac_output_timeout_minutes,  # Smart timeout field aa
             ],
-            SolixMqttCommands.ac_output_switch: CMD_COMMON_V2
-            | {  # S5000 AC output is 3-state, unlike the binary AS220 switch
+            SolixMqttCommands.ac_output_mode_select: CMD_COMMON_V2
+            | {  # S5000 AC output is 3-state, unlike the binary AS220 switch.
+                # TODO: Could be a control that modifies 2 state fields, then the command must be separated to a switch parameter and mode parameter
                 "a2": {
-                    **CMD_AC_OUTPUT_SWITCH["a2"],
-                    NAME: "set_ac_output_switch",  # Off (0) | 120V output (1) | 240V output (2)
-                    STATE_NAME: "ac_output_power_switch",
+                    NAME: "set_ac_output_voltage_mode",  # Off (0) | 120V output (1) | 240V output (2)
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    STATE_NAME: "ac_output_voltage_mode",
                     VALUE_OPTIONS: {"off": 0, "ac_120v": 1, "ac_240v": 2},
                 },
             },
@@ -7838,8 +7839,6 @@ SOLIXMQTTMAP: Final[dict] = {
         # Interval: ~3-5 seconds, but only with realtime trigger
         "0421": _AS510_0421,
         # 0425/0504 not mapped: absent in this fw; their AS220 decoders overwrite 0421 names.
-        # Inherited family decoders (absent in this fw); overlap with 0421 is harmless.
-        "0503": _AS220_0503,
         "0830": _PPS_VERSIONS_0830,
         # Interval: Only as response to status request, same content as 0421
         "0900": _AS510_0421,
