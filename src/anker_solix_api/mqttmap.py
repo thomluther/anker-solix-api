@@ -5249,7 +5249,7 @@ _AS510_0421 = {
     "a7": {
         BYTES: {
             "00": {
-                NAME: "ac_output_power_switch",  # Off (0), On (1)
+                NAME: "ac_output_power_switch",  # 3-state: Off (0) | 120V (1) | 240V (2); mirrors the ac_output_mode_select control value (NOT a binary switch on this model)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
@@ -7715,7 +7715,7 @@ SOLIXMQTTMAP: Final[dict] = {
         "0101": {
             # AC command group
             COMMAND_LIST: [
-                SolixMqttCommands.ac_output_switch,  # field a2
+                SolixMqttCommands.ac_output_mode_select,  # field a2: 3-state off/120V/240V (spec below)
                 SolixMqttCommands.ac_output_timer,  # field a3
                 SolixMqttCommands.ac_charge_limit,  # field a4
                 SolixMqttCommands.ac_fast_charge_switch,  # field a7
