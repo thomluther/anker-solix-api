@@ -5425,18 +5425,86 @@ _AS510_0421 = {
         }
     },
     "d9": {
-        # Usage mode block? Different than AS220
-        # TOU plans and the backup plan are written through the cloud
+        # Backup/TOU block by ABSOLUTE byte position. Unlike the AS220 (S2000) d9, which is a
+        # variable-length list where the TOU schedule body shifts the backup fields, the AS510
+        # d9 is FIXED at 43 bytes: the schedule body is NOT carried here (only the slot-count
+        # byte at 05), so the epoch pair stays at bytes 07/11 even with an active TOU plan
+        # (verified across 4086 captured frames incl. slot_count 5 and 8). Do NOT convert this
+        # to the AS220 list layout - it would misalign every field once slot_count > 0.
+        # Decoded read-only: TOU plans and the backup plan are written through the cloud
         # Api (power_service/v2/ems/set_ems_mode), never published from here.
         BYTES: {
             "00": {
-                NAME: "usage_mode?",  # 0x0c USB mode, 0x05 with an active TOU plan
+                NAME: "active_tariff",  # 0x0c idle, 0x05 with an active plan; outside the 0-3 TOUSystemStatus set
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "previous_usage_mode?",
+                NAME: "usage_mode",  # 0x0c idle, 0x05/0x04 with an active plan; outside the 0-3 TOUSettingSystemStatus set
                 TYPE: DeviceHexDataTypes.ui.value,
             },
+            "03": {
+                NAME: "backup_charge_soc",  # 0 in every frame (AS510 keeps backup_soc in a4, not here)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "04": {
+                NAME: "backup_discharge_soc",  # 0 in every frame
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "05": {
+                # TOU slot count only; the schedule body is not in this field on the AS510, so
+                # the parsed schedule is intentionally left hidden (the "?" keeps it out of the
+                # public status - surfacing it would show an empty/garbage range list).
+                NAME: "tou_mode_schedule?",
+                TYPE: DeviceHexDataTypes.bin.value,
+                LENGTH: 1,
+                # Define both conversions since length of schedule is flexible within binary
+                STATE_CONVERTER: lambda value, state, cache: (
+                    convert_pps_tou_schedule(value)
+                    if value is not None
+                    else convert_pps_tou_schedule(state)
+                ),
+            },
+            "06": {
+                # 0: inactive (storm guard idle), 1: planned charge, 2: storm guard charge.
+                # Surfaced for the pps_backup_status sensor; 0 is the expected idle value.
+                NAME: "backup_status",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "07": {
+                # Planned backup window start (epoch). Live-confirmed 1 h window; writer unclear (no App control).
+                NAME: "backup_start_timestamp",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+            },
+            "11": {
+                NAME: "backup_end_timestamp",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+            },
+            "15": {
+                # Running window: mirrors backup_start_timestamp while a backup window is active,
+                # 0 when none is running (live-confirmed: active==planned on an active-plan frame).
+                NAME: "active_backup_start_timestamp",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+            },
+            "19": {
+                NAME: "active_backup_end_timestamp",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+            },
+            "23": {
+                # Estimated remaining runtime in minutes (u16 LE); 0xffff sentinel when no
+                # discharge plan/output is active. Mirrors remaining_time_hours x 60 within
+                # rounding (live-verified across 140 consecutive 0421/0900 frames with 13
+                # distinct values 1019-1291 min; two transition frames show the pair
+                # momentarily out of sync, each holding the other's value).
+                NAME: "remaining_time_minutes",
+                TYPE: DeviceHexDataTypes.var.value,
+                LENGTH: 2,
+                SIGNED: False,
+            },
+            # Bytes 25-30 and the 0xff runs from byte 31: unmapped (no identifying behavior yet).
         }
     },
     "dc": {
