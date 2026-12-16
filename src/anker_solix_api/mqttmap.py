@@ -45,6 +45,7 @@ from .mqttcmdmap import (
     CMD_CIRCUIT_PRIORITY,
     CMD_COMMON,
     CMD_COMMON_V2,
+    CMD_COOLING_MODE,
     CMD_DC_12V_OUTPUT_MODE,
     CMD_DC_12V_OUTPUT_MODE_INV,
     CMD_DC_12V_OUTPUT_MODE_V2,
@@ -120,11 +121,13 @@ from .mqttcmdmap import (
     CMD_SWIPE_DOWN_MODE,
     CMD_SWIPE_UP_MODE,
     CMD_SWITCH,
+    CMD_TARGET_TEMPERATURE,
     CMD_TEMP_UNIT,
     CMD_TEMP_UNIT_V2,
     CMD_TIMER_REQUEST,
     # CMD_TOU_PLAN_V2,
     CMD_USB_PORT_SWITCH,
+    CMD_VOLTAGE_PROTECTION,
     COMMAND_LIST,
     COMMAND_NAME,
     EMBEDDED,
@@ -148,6 +151,7 @@ from .mqttcmdmap import (
     VALUE_MAX,
     VALUE_MAX_STATE,
     VALUE_MIN,
+    VALUE_MIN_STATE,
     VALUE_OPTIONS,
     VALUE_OPTIONS_STATE,
     VALUE_STATE,
@@ -8252,28 +8256,18 @@ SOLIXMQTTMAP: Final[dict] = {
             ],
             SolixMqttCommands.zone_1_switch: CMD_COMMON
             | {
-                "a2": CMD_SWITCH["a2"]
-                | {
+                "a2": {
+                    **CMD_SWITCH["a2"],
                     NAME: "set_zone_1_switch",  # Off (0), On (1)
                     STATE_NAME: "zone_1_switch",
                 },
             },
             SolixMqttCommands.zone_1_temperature: CMD_COMMON
-            | {
-                "a3": {
-                    NAME: "set_zone_1_target_temperature",  # value in actual temp unit!
-                    STATE_NAME: "zone_1_target_temperature",
-                    TYPE: DeviceHexDataTypes.ui.value,
-                    SIGNED: True,
-                    VALUE_MIN: -127,
-                    VALUE_MAX: 127,
-                    VALUE_STEP: 1,
-                },
-            },
+            | {"a3": CMD_TARGET_TEMPERATURE["a3"]},
             SolixMqttCommands.zone_2_switch: CMD_COMMON
             | {
-                "a4": CMD_SWITCH["a2"]
-                | {
+                "a4": {
+                    **CMD_SWITCH["a2"],
                     NAME: "set_zone_2_switch",  # Off (0), On (1)
                     STATE_NAME: "zone_2_switch",
                 },
@@ -8281,47 +8275,15 @@ SOLIXMQTTMAP: Final[dict] = {
             SolixMqttCommands.zone_2_temperature: CMD_COMMON
             | {
                 "a5": {
-                    NAME: "set_zone_2_target_temperature",  # value in actual temp unit!
+                    **CMD_TARGET_TEMPERATURE["a3"],
+                    NAME: "set_zone_2_target_temperature",
                     STATE_NAME: "zone_2_target_temperature",
-                    TYPE: DeviceHexDataTypes.ui.value,
-                    SIGNED: True,
-                    VALUE_MIN: -127,
-                    VALUE_MAX: 127,
-                    VALUE_STEP: 1,
                 },
             },
         },
-        "0081": CMD_COMMON
-        | {
-            # Command: Cooling mode, field a2
-            COMMAND_NAME: SolixMqttCommands.cooling_mode,
-            "a2": {
-                NAME: "set_cooling_mode",  # Eco (0), Smart (1), Max (2)
-                TYPE: DeviceHexDataTypes.ui.value,
-                STATE_NAME: "cooling_mode",
-                VALUE_OPTIONS: {
-                    "eco": 0,
-                    "smart": 1,
-                    "max": 2,
-                },
-            },
-        },
+        "0081": CMD_COOLING_MODE,  # Eco (0), Smart (1), Max (2)
         "0082": CMD_DISPLAY_SWITCH,  # Display always on switch: Disabled (0) or Enabled (1)
-        "0083": CMD_COMMON
-        | {
-            # Command: Voltage protection mode
-            COMMAND_NAME: SolixMqttCommands.voltage_protection_mode,
-            "a2": {
-                NAME: "set_voltage_protection_mode",  # low (0), medium (1), high (2)
-                TYPE: DeviceHexDataTypes.ui.value,
-                STATE_NAME: "voltage_protection_mode",
-                VALUE_OPTIONS: {
-                    "mow": 0,
-                    "medium": 1,
-                    "high": 2,
-                },
-            },
-        },
+        "0083": CMD_VOLTAGE_PROTECTION,  # low (0), medium (1), high (2)
         # Interval: Unknown
         "0405": _A17A5_0405,
         # Interval: Irregular, triggered on app actions, no fixed interval

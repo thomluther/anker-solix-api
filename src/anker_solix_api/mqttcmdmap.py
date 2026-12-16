@@ -1837,6 +1837,36 @@ CMD_CAR_BATTERY_TYPE = CMD_COMMON_V2 | {
     },
 }
 
+CMD_COOLING_MODE = CMD_COMMON | {
+    # Command: Cooling mode, field a2
+    COMMAND_NAME: SolixMqttCommands.cooling_mode,
+    "a2": {
+        NAME: "set_cooling_mode",  # Eco (0), Smart (1), Max (2)
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "cooling_mode",
+        VALUE_OPTIONS: {
+            "eco": 0,
+            "smart": 1,
+            "max": 2,
+        },
+    },
+}
+
+CMD_VOLTAGE_PROTECTION = CMD_COMMON | {
+    # Command: Voltage protection mode
+    COMMAND_NAME: SolixMqttCommands.voltage_protection_mode,
+    "a2": {
+        NAME: "set_voltage_protection_mode",  # low (0), medium (1), high (2)
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "voltage_protection_mode",
+        VALUE_OPTIONS: {
+            "mow": 0,
+            "medium": 1,
+            "high": 2,
+        },
+    },
+}
+
 CMD_DISPLAY_BRIGHTNESS = CMD_COMMON | {
     # Command: Set display brightness 20-100 %, step 5 %
     COMMAND_NAME: SolixMqttCommands.display_brightness,
@@ -1849,6 +1879,26 @@ CMD_DISPLAY_BRIGHTNESS = CMD_COMMON | {
         VALUE_STEP: 5,
     },
 }
+
+CMD_TARGET_TEMPERATURE = (
+    CMD_COMMON
+    | {
+        # Command: Set target temperature in the actual temp unit value!
+        COMMAND_NAME: SolixMqttCommands.zone_1_temperature,
+        "a3": {
+            NAME: "set_zone_1_target_temperature",  # value in actual temp unit!
+            STATE_NAME: "zone_1_target_temperature",
+            TYPE: DeviceHexDataTypes.ui.value,
+            SIGNED: True,
+            VALUE_MIN: -20,  # -20 °C or -4 °F
+            VALUE_MIN_STATE: "target_temperature_min",  # virtual state to convert limit into unit value
+            VALUE_MAX: 20,  # 20 °C or 68 °F
+            VALUE_MAX_STATE: "target_temperature_max",  # virtual state to convert limit into unit value
+            VALUE_STEP: 1,
+        },
+    }
+)
+
 
 CMD_CHARGER_USAGE_MODE = CMD_COMMON | {
     # Command: Set charger mode: 1 (AI Power mode), 2 (Connection Prio), 3 (Dual Laptop mode), 4 (Low power mode), 5 (Custom)
