@@ -782,6 +782,11 @@ class AnkerSolixBaseApi:
                                         check_values.get(f"pv_{i}_power") or 0
                                     )
                                 device_mqtt["photovoltaic_power"] = f"{pv_power:.0f}"
+                            elif key.endswith("target_temperature"):
+                                # add dynamic limits depending on temp unit, get temp unit first from new message or cache
+                                fahrenheit = int(str(check_values.get("temp_unit_fahrenheit","")) or str(device_mqtt.get("temp_unit_fahrenheit","")) or 0)
+                                device_mqtt["target_temperature_min"] = -4 if fahrenheit else -20
+                                device_mqtt["target_temperature_max"] = 68 if fahrenheit else 20
                         elif (
                             key
                             in [

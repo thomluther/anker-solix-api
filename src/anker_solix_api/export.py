@@ -2062,7 +2062,7 @@ class AnkerSolixApiExport:
                             string.ascii_uppercase + string.digits, k=len(val)
                         )
                     )
-            elif ("bt_ble_" in key) or "_mac" in key:  #  and key != "bt_ble_id"
+            elif any(x in key for x in ["bt_ble_", "_mac", "bssid"]):
                 # Handle values with and without ':'
                 temp = val.replace(":", "")
                 randomstr = self._randomdata.get(
@@ -2079,24 +2079,21 @@ class AnkerSolixApiExport:
                         a + b
                         for a, b in zip(randomstr[::2], randomstr[1::2], strict=False)
                     )
+            elif key == "ip":
+                randomstr = ".".join(
+                    [
+                        "".join(random.choices(string.digits, k=len(part)))
+                        for part in val.split(".")
+                    ]
+                )
             elif any(x in key for x in ["_id", "_password", "stationId"]):
                 # Handle values with and without '-'
-                for part in val.split("-"):
-                    if randomstr:
-                        randomstr = "-".join(
-                            [
-                                randomstr,
-                                "".join(
-                                    random.choices(
-                                        string.hexdigits.lower(), k=len(part)
-                                    )
-                                ),
-                            ]
-                        )
-                    else:
-                        randomstr = "".join(
-                            random.choices(string.hexdigits.lower(), k=len(part))
-                        )
+                randomstr = "-".join(
+                    [
+                        "".join(random.choices(string.hexdigits.lower(), k=len(part)))
+                        for part in val.split("-")
+                    ]
+                )
             elif "wifi_name" in key or "ssid" in key:
                 idx = sum(1 for s in self._randomdata.values() if "wifi-network-" in s)
                 randomstr = f"wifi-network-{idx + 1}"
@@ -2132,37 +2129,34 @@ class AnkerSolixApiExport:
             if isinstance(v, list):
                 v = [self._check_keys(i) for i in v]
             # Randomize value for certain keys
-            if (
-                any(
-                    x in k
-                    for x in [
-                        "_sn",
-                        "Sn",
-                        "site_id",
-                        "station_id",
-                        "stationId",
-                        "user_id",
-                        "owner_user_id",
-                        "member_id",
-                        "group_id",
-                        "vehicle_id",
-                        "trace_id",
-                        "bt_ble_",
-                        "wifi_name",
-                        "ssid",
-                        "home_load_data",
-                        "param_data",
-                        "device_name",
-                        "token",
-                        "email",
-                        "_password",
-                        "_mac",
-                        "err_msg",
-                        "google_code",
-                    ]
-                )
-                or k == "sn"
-            ):
+            if any(
+                x in k
+                for x in [
+                    "_sn",
+                    "Sn",
+                    "site_id",
+                    "station_id",
+                    "stationId",
+                    "user_id",
+                    "owner_user_id",
+                    "member_id",
+                    "group_id",
+                    "vehicle_id",
+                    "trace_id",
+                    "bt_ble_",
+                    "wifi_name",
+                    "ssid",
+                    "home_load_data",
+                    "param_data",
+                    "device_name",
+                    "token",
+                    "email",
+                    "_password",
+                    "_mac",
+                    "err_msg",
+                    "google_code",
+                ]
+            ) or k in ["sn", "ip"]:
                 if isinstance(v, list):
                     # randomize individual string elements in list
                     data[k] = [
