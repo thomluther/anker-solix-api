@@ -784,9 +784,21 @@ class AnkerSolixBaseApi:
                                 device_mqtt["photovoltaic_power"] = f"{pv_power:.0f}"
                             elif key.endswith("target_temperature"):
                                 # add dynamic limits depending on temp unit, get temp unit first from new message or cache
-                                fahrenheit = int(str(check_values.get("temp_unit_fahrenheit","")) or str(device_mqtt.get("temp_unit_fahrenheit","")) or 0)
-                                device_mqtt["target_temperature_min"] = -4 if fahrenheit else -20
-                                device_mqtt["target_temperature_max"] = 68 if fahrenheit else 20
+                                fahrenheit = int(
+                                    str(check_values.get("temp_unit_fahrenheit", ""))
+                                    or str(device_mqtt.get("temp_unit_fahrenheit", ""))
+                                    or 0
+                                )
+                                if (
+                                    val := -4 if fahrenheit else -20
+                                ) != device_mqtt.get("target_temperature_min"):
+                                    update = True
+                                device_mqtt["target_temperature_min"] = val
+                                if (val := 68 if fahrenheit else 20) != device_mqtt.get(
+                                    "target_temperature_max"
+                                ):
+                                    update = True
+                                device_mqtt["target_temperature_max"] = val
                         elif (
                             key
                             in [
@@ -3224,7 +3236,14 @@ class AnkerSolixBaseApi:
             "is_same": true,"unit": "$"}],
         "missing_config": false,"mode_type": 5,"sub_mode": {"battery_reserve": 37},"schedule_mode": {"last_select_mode": 5},
         "timeslot_mode": {"charging_count": 0,"discharging_count": 0},
-        "custom_rate_plan_info": {"custom_data_list": null,"is_smart_plug": 0},
+        "custom_rate_plan_info": {"custom_data_list": [
+            {"index": 1,"week": [1,2,3,4,5],"ranges": [
+                {"charging_type": 0,"start_time": "00:00","end_time": "01:00","power": 100}, # 100 W output
+                {"charging_type": 1,"start_time": "01:00","end_time": "01:30","power": 200}]} # 200 W AC charge
+            {"index": 2,"week": [6,0],"ranges": [
+                {"charging_type": 0,"start_time": "05:00","end_time": "09:30","power": 0}, # No output
+                {"charging_type": 1,"start_time": "023:00","end_time": "24:00","power": 150}]}], # 150 W AC charge
+            "is_smart_plug": 0},
         "is_off_grid": false},
         """
         if not isinstance(id_type, int):
@@ -3302,14 +3321,16 @@ class AnkerSolixBaseApi:
             device = next(self.get_ems_mode_site_devices(site_id=siteId).values(), {})
         if device:
             dev_type = device.get("type")
-            # manual mode is always possible except for PPS?
-            if dev_type != SolixDeviceType.PPS.value:
-                options.add(SolixEmsUsageMode.custom.name)
+            # manual mode is always possible
+            options.add(SolixEmsUsageMode.custom.name)
             # PPS UPS mode for stand alone PPS
-            elif not device.get("site_id"):
+            if dev_type == SolixDeviceType.PPS.value and not site:
                 options.add(SolixEmsUsageMode.standard_ups.name)
-            # Add TOU mode for devices supporting it
-            options.add(SolixEmsUsageMode.self_consumption.name)
+            # Add self consumption for site devices
+            if (site.get("grid_info") or {}).get(
+                "grid_list"
+            ) or dev_type == SolixDeviceType.COMBINER_BOX.value:
+                options.add(SolixEmsUsageMode.self_consumption.name)
             # Add backup option (overlay mode) if manual disaster is supported
             if "manual_disaster_status" in (
                 site.get("site_details", {}).get("device_disaster_status")
@@ -3317,6 +3338,7 @@ class AnkerSolixBaseApi:
                 or {}
             ):
                 options.add(SolixEmsUsageMode.backup.name)
+            # Add TOU mode for devices supporting it
             options.add(SolixEmsUsageMode.time_of_use.name)
             # Add smart plugs usage mode if smart plugs installed
             if (site.get("smart_plug_info") or {}).get("smartplug_list"):

@@ -660,7 +660,7 @@ class AnkerSolixApiExport:
             return False
         return True
 
-    async def export_power_service_data(self) -> bool:
+    async def export_power_service_data(self) -> bool:  # noqa: C901
         """Run functions to export power_service endpoint data."""
 
         self._logger.info("\nQuerying %s endpoint data...", ApiEndpointServices.power)

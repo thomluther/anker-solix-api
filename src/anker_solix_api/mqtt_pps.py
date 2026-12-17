@@ -70,7 +70,7 @@ FEATURES = {
     SolixMqttCommands.ac_output_timeout_minutes: MODELS,
     SolixMqttCommands.ac_output_timer: MODELS,
     SolixMqttCommands.ac_adapter_profile: MODELS,
-    SolixMqttCommands.ac_adapter_switch: MODELS,
+    SolixMqttCommands.ac_adapter_mode: MODELS,
     SolixMqttCommands.dc_output_switch: MODELS,
     SolixMqttCommands.dc_12v_output_mode_select: MODELS,
     SolixMqttCommands.dc_output_timeout_seconds: MODELS,

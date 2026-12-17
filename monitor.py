@@ -52,6 +52,7 @@ from anker_solix_api.apitypes import (
     SolixPlantStatus,
     SolixPlugTimerMode,
     SolixPpsAcAdapterStatus,
+    SolixPpsAcOutputMode,
     SolixPpsBatteryStatus,
     SolixPpsChargingStatus,
     SolixPpsDcChargingStatus,
@@ -2232,15 +2233,16 @@ class AnkerSolixApiMonitor:
                 m1 = cm and mqtt.get("ac_output_power_switch", "")
                 m2 = cm and mqtt.get("dc_output_power_switch", "")
                 m3 = cm and str(mqtt.get("ac_output_mode", ""))
+                m5 = cm and str(mqtt.get("ac_output_voltage_mode", ""))
                 m4 = cm and str(mqtt.get("dc_12v_output_mode", ""))
-                if str(m1) or str(m2) or m3 or m4:
+                if str(m1) or str(m2) or m3 or m4 or m5:
                     # V2 PPS have different smart mode states than V1
                     v2 = get_enum_name(SolixPpsOutputModeV2, mdev.pn)
                     CONSOLE.info(
                         f"{'AC Out Ctrl':<{col1}}: {str(m1) and (c or cm)}{get_enum_name(SolixSwitchMode, m1, str(m1) or '---').upper():>3}{co} / "
-                        f"{m3 and (c or cm)}{get_enum_name(SolixPpsOutputModeV2 if v2 else SolixPpsOutputMode, m3, 'unknown' if m3 else '-----').capitalize().split('_', maxsplit=1)[0] + ' (' + (m3 or '-') + ')':<{col2 - 6}}{co} "
+                        f"{(m3 or m5) and (c or cm)}{get_enum_name(SolixPpsAcOutputMode if m5 else SolixPpsOutputModeV2 if v2 else SolixPpsOutputMode, m5 or m3, 'unknown' if (m5 or m3) else '-----').title().replace('_', ' ') + ' (' + (m5 or m3 or '-') + ')':<{col2 - 6}}{co} "
                         f"{'DC Out Ctrl':<{col3}}: {str(m2) and (c or cm)}{get_enum_name(SolixSwitchMode, m2, str(m2) or '---').upper():>3}{co} / "
-                        f"{m4 and (c or cm)}{get_enum_name(SolixPpsOutputModeV2 if v2 else SolixPpsOutputMode, m4, 'unknown' if m4 else '-----').capitalize().split('_', maxsplit=1)[0] + ' (' + (m4 or '-') + ')'}{co}"
+                        f"{m4 and (c or cm)}{get_enum_name(SolixPpsOutputModeV2 if v2 else SolixPpsOutputMode, m4, 'unknown' if m4 else '-----').title().replace('_', ' ') + ' (' + (m4 or '-') + ')'}{co}"
                     )
                 m1 = cm and mqtt.get("dc_12v_auto_on", "")
                 if str(m1):
@@ -2268,14 +2270,12 @@ class AnkerSolixApiMonitor:
                         f"{'AC Adapt. SN':<{col1}}: {m1 and (c or cm)}{m1 or '----------------':<{col2}}{co} "
                         f"{'AC Adapt. PN':<{col3}}: {m2 and (c or cm)}{m2 or '-----'}{co}"
                     )
-                    m1 = cm and mqtt.get("ac_adapter_switch", "")
-                    m3 = cm and str(mqtt.get("ac_adapter_status", ""))
+                    m1 = cm and str(mqtt.get("ac_adapter_status", ""))
                     m2 = cm and str(mqtt.get("ac_adapter_power", ""))
                     m4 = cm and str(mqtt.get("ac_adapter_voltage", ""))
-                    if str(m1) or m2 or m3 or m4:
+                    if m1 or m2 or m4:
                         CONSOLE.info(
-                            f"{'Adpt. Sw/Status':<{col1}}: {str(m1) and (c or cm)}{get_enum_name(SolixSwitchMode, m1, str(m1) or '---').upper():>3}{co} / "
-                            f"{m3 and (c or cm)}{(get_enum_name(SolixPpsAcAdapterStatus, m3, 'Unknown').replace('_', ' ').title() + ' (' + str(m3) + ')'):<{col2 - 6}}{co} "
+                            f"{'Adpt. Status':<{col1}}: {m1 and (c or cm)}{(get_enum_name(SolixPpsAcAdapterStatus, m1, 'Unknown').replace('_', ' ').title() + ' (' + str(m1) + ')'):<{col2}}{co} "
                             f"{'Adpt. Pwr/Volt':<{col3}}: {m2 and (c or cm)}{m2 or '----':>4} W {co} / {m4 and (c or cm)}{round(float(m4)) if m4 else '---':>3} V{co}"
                         )
                     m1 = cm and str(mqtt.get("ac_adapter_120v_input_limit", ""))

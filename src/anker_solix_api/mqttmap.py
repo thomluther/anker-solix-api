@@ -12,8 +12,8 @@ from .helpers import (
 )
 from .mqttcmdmap import (
     BYTES,
+    CMD_AC_ADAPTER_MODE,
     CMD_AC_ADAPTER_PROFILE,
-    CMD_AC_ADAPTER_SWITCH,
     CMD_AC_CHARGE_LIMIT,
     CMD_AC_DC_MODE,
     CMD_AC_FAST_CHARGE_SWITCH,
@@ -2415,7 +2415,7 @@ _A1790_0405 = {
         # AC adapter field
         BYTES: {
             "00": {
-                # 0	unplugged, 1 plugged & switch on: no input voltage, 2 plugged & switch on: voltage present (normal), 3 switch off
+                # 0	unplugged, 1 no voltage, 2 switch on, voltage present (normal), 3 switch off
                 NAME: "ac_adapter_status",
                 TYPE: DeviceHexDataTypes.ui.value,
             },
@@ -5249,7 +5249,7 @@ _AS510_0421 = {
     "a7": {
         BYTES: {
             "00": {
-                NAME: "ac_output_power_switch",  # Off (0), On (1)
+                NAME: "ac_output_voltage_mode",  # Off (0) | 120V output (1) | 240V output (2)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
@@ -5898,7 +5898,7 @@ _A17A5_0405 = {
             ],
         },
     },
-    "ad": {NAME: "display_mode"},  # Brightness: Low (1), Medium (2), High (3)
+    "ad": {NAME: "display_mode"},  # Brightness: Low (0), Medium (1), High (2)
     "ae": {NAME: "display_switch"},  # Off (0) or On (1)
     "af": {NAME: "voltage_protection_mode"},  # Low (0), Medium (1), High (2)
     "b0": {
@@ -7715,16 +7715,16 @@ SOLIXMQTTMAP: Final[dict] = {
         "0101": {
             # AC command group
             COMMAND_LIST: [
-                SolixMqttCommands.ac_output_switch,  # field a2
+                SolixMqttCommands.ac_output_mode_select,  # field a2
                 SolixMqttCommands.ac_output_timer,  # field a3
                 SolixMqttCommands.ac_charge_limit,  # field a4
                 SolixMqttCommands.ac_fast_charge_switch,  # field a7
                 SolixMqttCommands.ac_output_timeout_minutes,  # Smart timeout field aa
             ],
             SolixMqttCommands.ac_output_mode_select: CMD_COMMON_V2
-            | {  # S5000 AC output is 3-state, unlike the binary AS220 switch.
-                # TODO: Could be a control that modifies 2 state fields, then the command must be separated to a switch parameter and mode parameter
+            | {
                 "a2": {
+                    # S5000 AC output is 3-state, unlike the binary AS220 switch.
                     NAME: "set_ac_output_voltage_mode",  # Off (0) | 120V output (1) | 240V output (2)
                     TYPE: DeviceHexDataTypes.ui.value,
                     STATE_NAME: "ac_output_voltage_mode",
@@ -7991,7 +7991,7 @@ SOLIXMQTTMAP: Final[dict] = {
         "0077": CMD_AC_OUTPUT_MODE_INV,  # Normal (1), Smart (0)
         "0078": CMD_AC_ADAPTER_PROFILE,  # Requires A17D0 cable: Input and charge limits for 120V/240V
         "0079": CMD_PORT_MEMORY_SWITCH,  # Port Memory switch: Disabled (0) or Enabled (1)
-        "007a": CMD_AC_ADAPTER_SWITCH,  # Requires A17D0 cable: Disabled (0) or Enabled (1)
+        "007a": CMD_AC_ADAPTER_MODE,  # Requires A17D0 cable: Disabled (0) or Enabled (1)
         # Interval: ~3-5 seconds, but only with realtime trigger
         "0405": _A1790_0405,
         # Interval: irregular, triggerd by wifi signal change?
@@ -8032,7 +8032,7 @@ SOLIXMQTTMAP: Final[dict] = {
         "0077": CMD_AC_OUTPUT_MODE_INV,  # Normal (1), Smart (0)
         "0078": CMD_AC_ADAPTER_PROFILE,  # Requires A17D0 cable: Input and charge limits for 120V/240V
         "0079": CMD_PORT_MEMORY_SWITCH,  # Port Memory switch: Disabled (0) or Enabled (1)
-        "007a": CMD_AC_ADAPTER_SWITCH,  # Requires A17D0 cable: Disabled (0) or Enabled (1)
+        "007a": CMD_AC_ADAPTER_MODE,  # Requires A17D0 cable: Disabled (0) or Enabled (1)
         # Interval: ~3-5 seconds, but only with realtime trigger
         "0405": _A1790_0405,
         # Interval: irregular, triggerd by wifi signal change?
@@ -8813,11 +8813,11 @@ SOLIXMQTTMAP: Final[dict] = {
     },
     # Power Cooler Everfrost 2 58L
     "A17A5": {
-        "004c": CMD_DISPLAY_MODE  # Display brightness: Low (1), Medium (2), High (3)
+        "004c": CMD_DISPLAY_MODE  # Display brightness: Low (0), Medium (1), High (2)
         | {
             "a2": {
                 **CMD_DISPLAY_MODE["a2"],
-                VALUE_OPTIONS: {"low": 1, "medium": 2, "high": 3},
+                VALUE_OPTIONS: {"low": 0, "medium": 1, "high": 2},
             }
         },
         "0050": CMD_TEMP_UNIT,  # Temperature unit switch: Celsius (0) or Fahrenheit (1)

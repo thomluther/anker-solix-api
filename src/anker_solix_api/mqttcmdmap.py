@@ -125,7 +125,7 @@ class SolixMqttCommands:
     ac_output_timeout_minutes: str = "ac_output_timeout_minutes"
     ac_output_timer: str = "ac_output_timer"
     ac_adapter_profile: str = "ac_adapter_profile"
-    ac_adapter_switch: str = "ac_adapter_switch"
+    ac_adapter_mode: str = "ac_adapter_mode"
     dc_output_switch: str = "dc_output_switch"
     dc_12v_output_mode_select: str = "dc_12v_output_mode_select"
     dc_output_timeout_seconds: str = "dc_output_timeout_seconds"
@@ -731,13 +731,20 @@ CMD_AC_ADAPTER_PROFILE = CMD_COMMON | {
     },
 }
 
-CMD_AC_ADAPTER_SWITCH = CMD_COMMON | {
-    # Command: PPS AC adapter switch setting (240V bypass cable A17D0 for F3800)
-    COMMAND_NAME: SolixMqttCommands.ac_adapter_switch,
-    "a2": CMD_SWITCH["a2"]
-    | {
-        NAME: "set_ac_adapter_switch",  # Disable (0) | Enable (1)
-        STATE_NAME: "ac_adapter_switch",
+CMD_AC_ADAPTER_MODE = CMD_COMMON | {
+    # Command: PPS AC adapter mode setting (240V bypass cable A17D0 for F3800)
+    COMMAND_NAME: SolixMqttCommands.ac_adapter_mode,
+    "a2": {
+        NAME: "set_ac_adapter_mode",  # Disabled (0) | Enabled (1)
+        TYPE: DeviceHexDataTypes.ui.value,
+        STATE_NAME: "ac_adapter_status",
+        VALUE_OPTIONS: {"enabled": 1, "disabled": 0},
+        # Convert value back for mocked state: , Disabled (3), Enabled (2)
+        STATE_CONVERTER: lambda value, state, _: (
+            {1: 2, 0: 3}.get(value, 3)  # state conversion for mocked state
+            if value is not None
+            else state  # do not convert state, since that is the set value
+        ),
     },
 }
 
@@ -1860,7 +1867,7 @@ CMD_VOLTAGE_PROTECTION = CMD_COMMON | {
         TYPE: DeviceHexDataTypes.ui.value,
         STATE_NAME: "voltage_protection_mode",
         VALUE_OPTIONS: {
-            "mow": 0,
+            "low": 0,
             "medium": 1,
             "high": 2,
         },

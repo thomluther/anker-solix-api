@@ -1222,6 +1222,7 @@ class SolarbankUsageMode(IntEnum):
     smart = 7  # Smart mode for AI based charging and discharging
     time_slot = 8  # Time slot mode for dynamic tariffs
 
+
 class SolixEmsUsageMode(IntEnum):
     """Int Enumeration for Anker Solix EMS usage modes."""
 
@@ -1409,9 +1410,7 @@ class SolixSiteType:
     t_19 = SolixDeviceType.SOLARBANK.value  # Main A17E2 Solarbank Max AC with AE120, A17X7, AE1X0, AE1R0, SHEM3, SHEMP3, ECOIR, A17X8, SHPPS
     t_20 = SolixDeviceType.SOLARBANK.value  # Main AE103 Solarbank 4 Pro with A17X7, AE1X0, AE1R0, SHEM3, SHEMP3, ECOIR, A17X8, SHPPS
     t_21 = SolixDeviceType.SOLARBANK.value  # Main AE111 Solarbank Max with AE120, A17X7, AE1X0, AE1R0, SHEM3, SHEMP3, ECOIR, A17X8, SHPPS
-    t_22 = (
-        SolixDeviceType.PPS.value
-    )  # AS510 S5000 Portable Power Station with A17X7US
+    t_22 = SolixDeviceType.PPS.value  # AS510 S5000 Portable Power Station with A17X7US
     t_25 = (
         SolixDeviceType.HES.value
     )  # Main AE113 HES XE with SHEM3, SHEMP3, AE1X0, A17X7, AE120
@@ -2128,6 +2127,15 @@ class SolixPpsOutputStatus(StrEnum):
     unknown = "unknown"
 
 
+class SolixPpsAcOutputMode(StrEnum):
+    """Str Enumeration for Anker Solix PPS AC output modes."""
+
+    off = "0"
+    ac_120v = "1"
+    ac_240v = "2"
+    unknown = "unknown"
+
+
 class SolixPpsOutputMode(StrEnum):
     """Str Enumeration for Anker Solix PPS output modes."""
 
@@ -2403,12 +2411,14 @@ class SolixCircuitPriority(StrEnum):
     not_required = "3"
     unknown = "unknown"
 
+
 class SolixDoorStatus(StrEnum):
     """Str Enumeration for Solix Door status."""
 
     closed = "0"
     open = "1"
     unknown = "unknown"
+
 
 class SolixCoolingMode(StrEnum):
     """Str Enumeration for Solix Cooling Mode."""
@@ -2417,6 +2427,7 @@ class SolixCoolingMode(StrEnum):
     smart = "1"
     max = "2"
     unknown = "unknown"
+
 
 class SolixVoltageProtectionMode(StrEnum):
     """Str Enumeration for Solix Voltage Protection Mode."""
