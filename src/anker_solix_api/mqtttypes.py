@@ -248,7 +248,7 @@ class DeviceHexDataField:
                         # type matches length without value type and must be adjusted
                         self.f_type = bytearray()
                         self.f_value = hexbytes[
-                            1 + self._len_bytes : 0 + self._len_bytes + self.f_length
+                            1 + self._len_bytes : 1 + self._len_bytes + self.f_length
                         ]
                     self._check_json()
                     # embedded messages can miss checksum byte in field length byte
