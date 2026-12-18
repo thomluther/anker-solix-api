@@ -220,7 +220,9 @@ class DeviceHexDataField:
                     < b"10"
                 ):
                     # Set potential type and value depending on length bytes
-                    self.f_type = bytearray(hexbytes[1 + self._len_bytes : 2 + self._len_bytes])
+                    self.f_type = bytearray(
+                        hexbytes[1 + self._len_bytes : 2 + self._len_bytes]
+                    )
                     self.f_value = hexbytes[
                         2 + self._len_bytes : 1 + self._len_bytes + self.f_length
                     ]
@@ -1472,14 +1474,16 @@ class DeviceHexData:
     def add_timestamp_field(
         self,
         fieldname: str | bytes = "fe",
-        fieldtype: bytes | None = DeviceHexDataTypes.var.value,
+        desc: dict | None = None,
     ) -> None:
         """Add or update a timestamp field in seconds as maybe required to publish command data."""
         if isinstance(fieldname, str):
             fieldname = bytes.fromhex(fieldname)
-        if not isinstance(fieldtype, bytes):
+        if not isinstance(desc, dict):
+            desc = {}
+        if not isinstance(fieldtype := desc.get(TYPE), bytes | bytearray):
             fieldtype = DeviceHexDataTypes.var.value
-        if fieldtype == DeviceHexDataTypes.unk.value:
+        if fieldtype == DeviceHexDataTypes.unk.value or desc.get(NOTYPE):
             fieldtype = None
         datafield = DeviceHexDataField(
             f_name=fieldname,
@@ -1488,13 +1492,23 @@ class DeviceHexData:
         )
         self.update_field(datafield=datafield)
 
-    def add_timestamp_ms_field(self, fieldname: str | bytes = "fd") -> None:
+    def add_timestamp_ms_field(
+        self,
+        fieldname: str | bytes = "fd",
+        desc: dict | None = None,
+    ) -> None:
         """Add or update a timestamp field as ms string as maybe required to publish command data."""
         if isinstance(fieldname, str):
             fieldname = bytes.fromhex(fieldname)
+        if not isinstance(desc, dict):
+            desc = {}
+        if not isinstance(fieldtype := desc.get(TYPE), bytes | bytearray):
+            fieldtype = DeviceHexDataTypes.str.value
+        if fieldtype == DeviceHexDataTypes.unk.value or desc.get(NOTYPE):
+            fieldtype = None
         datafield = DeviceHexDataField(
             f_name=fieldname,
-            f_type=DeviceHexDataTypes.str.value,
+            f_type=fieldtype,
             f_value=convert_timestamp(datetime.now().astimezone().timestamp(), ms=True),
         )
         self.update_field(datafield=datafield)

@@ -4975,20 +4975,6 @@ _AS220_0421 = {
             },
         ]
     },
-    "de": {
-        # AC Output switch schedule (live-confirmed vs app). Flexible structure!!!
-        # 0-5 time slots, each can be activated or deactivated separately
-        # per slot: active:u8 (0=disabled, 1=enabled), weekdays:u8 (bit0=Mon..bit6=Sun)
-        # per slot: switch:u8 (1=On, 2=Off), daytime_minutes:u16 LE
-        # a3  0c 04    02: 01: 5f: 01: 1e:00:  01: 04: 00: 6e:05
-        #        bin   cnt act wkd sw  00:30   act wkd sw  1390
-        NAME: "ac_output_schedule",
-        STATE_CONVERTER: lambda value, state, cache: (
-            convert_pps_output_schedule(value)
-            if value is not None
-            else convert_pps_output_schedule(state)
-        ),
-    },
     "dd": {
         # Custom-mode charge/discharge schedule (live-confirmed vs app). Flexible structure!!!
         # groups:u8  1: weekend same, 2: weekday + weekend
@@ -5002,6 +4988,20 @@ _AS220_0421 = {
             convert_pps_custom_schedule(value)
             if value is not None
             else convert_pps_custom_schedule(state)
+        ),
+    },
+    "de": {
+        # AC Output switch schedule (live-confirmed vs app). Flexible structure!!!
+        # 0-5 time slots, each can be activated or deactivated separately
+        # per slot: active:u8 (0=disabled, 1=enabled), weekdays:u8 (bit0=Mon..bit6=Sun)
+        # per slot: switch:u8 (1=On, 2=Off), daytime_minutes:u16 LE
+        # a3  0c 04    02: 01: 5f: 01: 1e:00:  01: 04: 00: 6e:05
+        #        bin   cnt act wkd sw  00:30   act wkd sw  1390
+        NAME: "ac_output_schedule",
+        STATE_CONVERTER: lambda value, state, cache: (
+            convert_pps_output_schedule(value)
+            if value is not None
+            else convert_pps_output_schedule(state)
         ),
     },
     "df": {
@@ -5316,6 +5316,19 @@ _AS510_0421 = {
             },
         }
     },
+    "a8": {
+        # dc_input plug/power? (no DC input): unconfirmed.
+        BYTES: {
+            "00": {
+                NAME: "dc_input_plug_status?",  # 0: Disconnected, 1: connected
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "01": {
+                NAME: "dc_input_power?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
     "aa": {
         BYTES: {
             "00": {
@@ -5328,67 +5341,48 @@ _AS510_0421 = {
             },
         }
     },
+    "c7": {
+        # Smart Generator start/stop SOC (matches 0113 Save payload); never varied: unconfirmed.
+        BYTES: {
+            "01": {
+                NAME: "generator_start_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "02": {
+                NAME: "generator_stop_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+        }
+    },
     "d9": {
-        # Backup/TOU block by absolute byte position (AS220 list layout misaligns here).
-        # Decoded read-only: TOU plans and the backup plan are written through the cloud
+        # Usage mode block? Different than AS220
+        # TOU plans and the backup plan are written through the cloud
         # Api (power_service/v2/ems/set_ems_mode), never published from here.
         BYTES: {
             "00": {
-                NAME: "active_tariff?",  # 0x0c idle, 0x05 with an active plan; outside the 0-3 option set
+                NAME: "usage_mode?",  # 0x0c USB mode, 0x05 with an active TOU plan
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "usage_mode?",  # 0x0c idle, 0x05 with an active plan; outside the 0-3 option set
+                NAME: "previous_usage_mode?",
                 TYPE: DeviceHexDataTypes.ui.value,
             },
-            "03": {
-                NAME: "backup_charge_soc?",  # 0 in every frame
+        }
+    },
+    "dc": {
+        # Inherited from A1783/A1785 0421; never fired on this unit, so unconfirmed.
+        BYTES: {
+            "00": {
+                # None (0), discharge over-temp (1), discharge low-temp (2), low battery (3), BMS comm error (4), over-current (5),
+                # MOS over-temp (6), pre-discharge MOS fault (7), main charge MOS fault (8), main discharge MOS fault (9)
+                NAME: "port_memory_switch_error?",
                 TYPE: DeviceHexDataTypes.ui.value,
             },
-            "04": {
-                NAME: "backup_discharge_soc?",  # 0 in every frame
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "05": {
-                # TOU slot count; slot body not read (would overlap the epoch pair at 7/11).
-                NAME: "tou_mode_schedule?",
-                TYPE: DeviceHexDataTypes.bin.value,
-                LENGTH: 1,
-                # Define both conversions since length of schedule is flexible within binary
-                STATE_CONVERTER: lambda value, state, cache: (
-                    convert_pps_tou_schedule(value)
-                    if value is not None
-                    else convert_pps_tou_schedule(state)
-                ),
-            },
-            "06": {
-                # 0 in every frame (0: inactive, 1: planned charge, 2: storm guard charge)
-                NAME: "backup_status?",
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "07": {
-                # Epoch pair live-confirmed (1 h window); writer unclear (no App control).
-                NAME: "backup_start_timestamp?",
+            "01": {
+                # When the restore is due: fault time plus the configured recovery delay
+                NAME: "port_memory_switch_error_timestamp?",
                 TYPE: DeviceHexDataTypes.var.value,
-                SIGNED: False,
             },
-            "11": {
-                NAME: "backup_end_timestamp?",
-                TYPE: DeviceHexDataTypes.var.value,
-                SIGNED: False,
-            },
-            "15": {
-                # 0 in every captured frame: no running backup window was ever seen
-                NAME: "active_backup_start_timestamp?",
-                TYPE: DeviceHexDataTypes.var.value,
-                SIGNED: False,
-            },
-            "19": {
-                NAME: "active_backup_end_timestamp?",
-                TYPE: DeviceHexDataTypes.var.value,
-                SIGNED: False,
-            },
-            # Byte 23 and the 0xff runs from byte 31: unmapped (no identifying behavior here).
         }
     },
     "de": {
@@ -5473,48 +5467,6 @@ _AS510_0421 = {
         TYPE: DeviceHexDataTypes.str.value,
     },
     "fe": {NAME: "msg_timestamp"},
-    "a8": {
-        # dc_input plug/power (per _A1783_0421); 0 in this capture (no DC input): unconfirmed.
-        BYTES: {
-            "00": {
-                NAME: "dc_input_plug_status?",  # 0: Disconnected, 1: connected
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "01": {
-                NAME: "dc_input_power?",
-                TYPE: DeviceHexDataTypes.sile.value,
-            },
-        }
-    },
-    "c7": {
-        # Smart Generator start/stop SOC (matches 0113 Save payload); never varied: unconfirmed.
-        BYTES: {
-            "01": {
-                NAME: "generator_start_soc",
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "02": {
-                NAME: "generator_stop_soc",
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-        }
-    },
-    "dc": {
-        # Inherited from A1783/A1785 0421; never fired on this unit, so unconfirmed.
-        BYTES: {
-            "00": {
-                # None (0), discharge over-temp (1), discharge low-temp (2), low battery (3), BMS comm error (4), over-current (5),
-                # MOS over-temp (6), pre-discharge MOS fault (7), main charge MOS fault (8), main discharge MOS fault (9)
-                NAME: "port_memory_switch_error?",
-                TYPE: DeviceHexDataTypes.ui.value,
-            },
-            "01": {
-                # When the restore is due: fault time plus the configured recovery delay
-                NAME: "port_memory_switch_error_timestamp?",
-                TYPE: DeviceHexDataTypes.var.value,
-            },
-        }
-    },
 }
 
 _AS510_0502 = {
@@ -5529,6 +5481,51 @@ _AS510_0502 = {
             "20": {
                 NAME: "device_pn",
                 TYPE: DeviceHexDataTypes.str.value,
+            },
+        }
+    },
+    "a4": {
+        BYTES: {
+            "01": {
+                NAME: "battery_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "02": {
+                NAME: "temperature",
+                SIGNED: True,
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "05": {
+                NAME: "ac_input_power_total?", # mirrors a6.00
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
+    "a6": {
+        BYTES: {
+            "00": {
+                NAME: "input_power_total", # Or ac input or total/ac charge power?
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "02": {
+                NAME: "charged_energy",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+                FACTOR: 0.0001,
+            },
+        }
+    },
+    "b2": {
+        BYTES: {
+            "00": {
+                NAME: "output_power_total", # Or ac output or total/ac discharge power?
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "02": {
+                NAME: "discharged_energy",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+                FACTOR: 0.0001,
             },
         }
     },

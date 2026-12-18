@@ -288,7 +288,8 @@ TIMESTAMP_FE_NOTYPE = {
     # however, no field type byte is used
     "fe": {
         NAME: "msg_timestamp",
-        TYPE: DeviceHexDataTypes.unk.value,
+        TYPE: DeviceHexDataTypes.var.value,
+        NOTYPE: True,
     },
 }
 

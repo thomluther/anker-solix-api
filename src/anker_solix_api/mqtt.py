@@ -1218,9 +1218,9 @@ def generate_mqtt_command(
                 elif name == "msg_timestamp":
                     # select proper timestamp format depending on field name and type
                     if field == "fd":
-                        hexdata.add_timestamp_ms_field()
+                        hexdata.add_timestamp_ms_field(desc=desc)
                     else:
-                        hexdata.add_timestamp_field(fieldtype=desc.get(TYPE))
+                        hexdata.add_timestamp_field(desc=desc)
                 # compose command field based on description
                 elif subfields := desc.get(BYTES, {}):
                     # initialize datafield with empty value for subfield updates
