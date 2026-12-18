@@ -5059,6 +5059,52 @@ _AS220_0421 = {
     "fe": {NAME: "msg_timestamp"},
 }
 
+_AS220_0503 = {
+    TOPIC: "state_info",
+    "a2": {
+        # Energy stats (4-byte var ints in Wh with factor 0.001 -> kWh)
+        BYTES: {
+            "00": {
+                NAME: "pv_yield?",  # 0 Wh when no solar connected
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
+            },
+            "04": {
+                NAME: "charged_energy?",  # cumulative battery charged energy
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
+            },
+            "08": {
+                NAME: "discharged_energy?",  # cumulative battery discharged energy
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
+            },
+            "12": {
+                NAME: "output_energy?",  # cumulative AC output / pass-through energy
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
+            },
+            "16": {
+                NAME: "0503_16_energy?",  # unknown (~half of 12)
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
+            },
+            "20": {
+                NAME: "0503_20_energy?",  # unknown
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
+            },
+        },
+    },
+    "a3": {NAME: "energy_timestamp"},  # local_timestamp
+}
+
 
 _AS510_0421 = {
     # S5000 param info, live-verified vs the App on fw 1.0.3.6 and re-verified on
@@ -5092,7 +5138,7 @@ _AS510_0421 = {
     "a3": {
         BYTES: {
             "00": {
-                NAME: "working_status",  # 0 idle / 1 discharge / 2 charge / 3 sleep / 4 shutdown / 5 ???
+                NAME: "working_status",  # 0 standby / 1 discharge / 2 charge / 3 sleep / 4 shutdown / 5 ???
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "04": {
@@ -5444,11 +5490,11 @@ _AS510_0421 = {
         # Smart Generator start/stop SOC (matches 0113 Save payload); never varied: unconfirmed.
         BYTES: {
             "01": {
-                NAME: "generator_start_soc?",
+                NAME: "generator_start_soc",
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "02": {
-                NAME: "generator_stop_soc?",
+                NAME: "generator_stop_soc",
                 TYPE: DeviceHexDataTypes.ui.value,
             },
         }
@@ -5471,52 +5517,64 @@ _AS510_0421 = {
     },
 }
 
-
-_AS220_0503 = {
+_AS510_0502 = {
+    # S5000 state info with aggregated energies (Wh counters with factor 0.001 -> kWh)?
     TOPIC: "state_info",
     "a2": {
-        # Energy stats (4-byte var ints in Wh with factor 0.001 -> kWh)
         BYTES: {
-            "00": {
-                NAME: "pv_yield?",  # 0 Wh when no solar connected
-                TYPE: DeviceHexDataTypes.var.value,
-                FACTOR: 0.001,
-                SIGNED: False,
-            },
-            "04": {
-                NAME: "charged_energy?",  # cumulative battery charged energy
-                TYPE: DeviceHexDataTypes.var.value,
-                FACTOR: 0.001,
-                SIGNED: False,
-            },
-            "08": {
-                NAME: "discharged_energy?",  # cumulative battery discharged energy
-                TYPE: DeviceHexDataTypes.var.value,
-                FACTOR: 0.001,
-                SIGNED: False,
-            },
-            "12": {
-                NAME: "output_energy?",  # cumulative AC output / pass-through energy
-                TYPE: DeviceHexDataTypes.var.value,
-                FACTOR: 0.001,
-                SIGNED: False,
-            },
-            "16": {
-                NAME: "0503_16_energy?",  # unknown (~half of 12)
-                TYPE: DeviceHexDataTypes.var.value,
-                FACTOR: 0.001,
-                SIGNED: False,
+            "01": {
+                NAME: "device_sn",
+                TYPE: DeviceHexDataTypes.str.value,
             },
             "20": {
-                NAME: "0503_20_energy?",  # unknown
-                TYPE: DeviceHexDataTypes.var.value,
-                FACTOR: 0.001,
-                SIGNED: False,
+                NAME: "device_pn",
+                TYPE: DeviceHexDataTypes.str.value,
             },
-        },
+        }
     },
-    "a3": {NAME: "energy_timestamp"},  # local_timestamp
+    "fd": {NAME: "local_timestamp"},
+    "fe": {NAME: "msg_timestamp"},
 }
+
+_AS510_0915 = (
+    {
+        # S5000 generator status
+        TOPIC: "state_info",
+        "a4": {NAME: "generator_start_soc"},
+        "a5": {NAME: "generator_stop_soc"},
+        "a6": {NAME: "generator_mode_count"},
+    }
+    | {
+        f"a{6 + idx}": {
+            BYTES: {
+                "00": {
+                    NAME: f"mode_{idx}_type",  # Eco 2, Silent 1, Turbo 3
+                    TYPE: DeviceHexDataTypes.ui.value,
+                },
+                "01": {
+                    NAME: f"mode_{idx}_start_hour",
+                    TYPE: DeviceHexDataTypes.ui.value,
+                },
+                "02": {
+                    NAME: f"mode_{idx}_end_hour",
+                    TYPE: DeviceHexDataTypes.ui.value,
+                },
+                "03": {
+                    NAME: f"mode_{idx}_index",
+                    TYPE: DeviceHexDataTypes.ui.value,
+                },
+            }
+        }
+        for idx in range(1, 4)
+    }
+    | {
+        "a7": {
+            BYTES: {
+                "00": {NAME: "generator_mode_count?"},
+            }
+        },
+    }
+)
 
 _PLUG_TIMER_STATUS = {
     BYTES: {
@@ -7838,7 +7896,8 @@ SOLIXMQTTMAP: Final[dict] = {
         },
         # Interval: ~3-5 seconds, but only with realtime trigger
         "0421": _AS510_0421,
-        # 0425/0504 not mapped: absent in this fw; their AS220 decoders overwrite 0421 names.
+        # Interval: ?? rarely but may be regular, eventually accumulated energy stats
+        "0502": _AS510_0502,
         "0830": _PPS_VERSIONS_0830,
         # Interval: Only as response to status request, same content as 0421
         "0900": _AS510_0421,

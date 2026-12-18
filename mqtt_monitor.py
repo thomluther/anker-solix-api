@@ -332,7 +332,6 @@ class AnkerSolixMqttMonitor:
                         ):
                             topics.add(f"{cmd_prefix}#")
                             await asyncio.sleep(0.1)
-                        # Create MQTT device instance
                     cmd_prefix = None
                     prefix = None
                     mdev = None
@@ -383,6 +382,10 @@ class AnkerSolixMqttMonitor:
                         ).is_published():
                             CONSOLE.info(
                                 f"{Color.CYAN}\nPublished immediate status request, status message(s) should appear shortly...{Color.OFF}"
+                            )
+                        else:
+                            CONSOLE.warning(
+                                f"{Color.YELLOW}\nTimed out while waiting for immediate status request to be published.{Color.OFF}"
                             )
                     while True:
                         try:
