@@ -3885,6 +3885,71 @@ _A110A_0300 = {
     "fe": {NAME: "msg_timestamp"},
 }
 
+_A1504_PORTS = {
+    # MagStand Charging Station, fields holding the 7 byte port block: status, voltage, current, power
+    "c1": "usbc_1",  # retractable USB-C cable
+    "c2": "usbc_2",  # rear USB-C port
+    "c9": "wireless",  # Qi2 wireless charging pad
+}
+
+_A1504_0301 = {
+    # MagStand Charging Station
+    TOPIC: "state_info",
+    # Interval: ~60 seconds, also published without realtime trigger. One slot per charging output.
+    # Slot order differs from 0a00: a4 is the Qi2 pad, a5 the retractable USB-C and a6 the rear USB-C.
+    # Each slot also carries 2 unknown 16 bit values behind the status byte, which are not described yet.
+    **{
+        f"{0xA4 + idx:02x}": {
+            BYTES: {
+                "00": {NAME: f"{port}_status", TYPE: DeviceHexDataTypes.ui.value},
+            }
+        }
+        for idx, port in enumerate(["wireless", "usbc_1", "usbc_2"])
+    },
+    "fe": {NAME: "msg_timestamp"},
+}
+
+_A1504_0a00 = {
+    # MagStand Charging Station
+    TOPIC: "param_info",
+    # Interval: ~1-2 seconds with realtime trigger
+    "a2": {NAME: "sw_version"},  # 2 byte version int, e.g. 1002 = v1.0.0.2
+    # Total output power of all ports, byte 0 holds an output active flag
+    "c0": {
+        BYTES: {
+            "01": {
+                NAME: "dc_output_power_total",
+                TYPE: DeviceHexDataTypes.sile.value,
+                FACTOR: 0.01,
+            },
+        }
+    },
+    **{
+        field: {
+            BYTES: {
+                "00": {NAME: f"{port}_status", TYPE: DeviceHexDataTypes.ui.value},
+                "01": {
+                    NAME: f"{port}_voltage",
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    FACTOR: 0.01,
+                },
+                "03": {
+                    NAME: f"{port}_current",
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    FACTOR: 0.01,
+                },
+                "05": {
+                    NAME: f"{port}_power",
+                    TYPE: DeviceHexDataTypes.sile.value,
+                    FACTOR: 0.01,
+                },
+            }
+        }
+        for field, port in _A1504_PORTS.items()
+    },
+    "fe": {NAME: "msg_timestamp"},
+}
+
 _A1903_0303 = (
     {
         # 150W Prime Charger (3 ports)
@@ -8925,6 +8990,12 @@ SOLIXMQTTMAP: Final[dict] = {
     "A110A": {
         # Interval: ~1 second with realtime trigger
         "0300": _A110A_0300,
+    },
+    # MagStand Charging Station
+    "A1504": {
+        "0057": CMD_REALTIME_TRIGGER,  # app uses a2=1 and a3=300 seconds
+        "0301": _A1504_0301,
+        "0a00": _A1504_0a00,
     },
     # Prime Charger 150W 3 Ports
     "A1903": {

@@ -721,6 +721,7 @@ A110A  26K Prime Power Bank                     Power Bank
 A110B  20K Prime Power Bank                     Power Bank
 A110G  20K Prime Power Bank                     Power Bank
 A1340  Prime Power Bank                         Power Bank
+A1504  MagStand Charging Station                Charger
 A1722  SOLIX C300                               Portable Power Station
 A1723  SOLIX C300X                              Portable Power Station
 A1725  SOLIX C200(X)                            Portable Power Station
@@ -1529,6 +1530,7 @@ class SolixDeviceCategory:
     A17A4: str = SolixDeviceType.POWERCOOLER.value  # SOLIX Everfrost 2 40L
     A17A5: str = SolixDeviceType.POWERCOOLER.value  # SOLIX Everfrost 2 58L
     # Charging Stations
+    A1504: str = SolixDeviceType.CHARGER.value  # Anker MagStand Charging Station
     A1903: str = SolixDeviceType.CHARGER.value  # Anker 150W Prime Charger
     A2345: str = SolixDeviceType.CHARGER.value  # Anker 250W Prime Charger
     A2687: str = SolixDeviceType.CHARGER.value  # Anker 160W Prime Charger
