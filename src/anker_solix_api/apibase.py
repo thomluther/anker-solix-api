@@ -824,7 +824,9 @@ class AnkerSolixBaseApi:
                             )
                             or str(key).endswith(("_voltage", "_current"))
                             or (
-                                str(key).startswith(("usb", "dc_12v", "powerbank"))
+                                str(key).startswith(
+                                    ("usb", "dc_12v", "powerbank", "wireless")
+                                )
                                 and str(key).endswith("_power")
                             )
                         ) and str(value).replace("-", "", 1).replace(
