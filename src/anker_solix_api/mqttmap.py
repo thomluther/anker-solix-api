@@ -112,6 +112,7 @@ from .mqttcmdmap import (
     CMD_SB_STATUS_CHECK,
     CMD_SB_USAGE_MODE,
     CMD_SMART_TOUCH_MODE,
+    CMD_SOC_LIMITS,
     CMD_SOC_LIMITS_V2,
     CMD_STATION_PORT_END,
     CMD_STATION_PORT_START,
@@ -2402,11 +2403,11 @@ _A1790_0405 = {
         # sile field with 2 SOC values for newer firmware
         BYTES: {
             "00": {
-                NAME: "min_soc",
+                NAME: "max_soc",
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "max_soc",
+                NAME: "power_cutoff", # min soc
                 TYPE: DeviceHexDataTypes.ui.value,
             },
         }
@@ -2463,7 +2464,7 @@ _A1790_0405 = {
         # AC adapter field
         BYTES: {
             "01": {
-                NAME: "ac_adapter_version", # 2009
+                NAME: "ac_adapter_version",  # 2009
                 TYPE: DeviceHexDataTypes.sile.value,
                 VALUES: 4,
             },
@@ -5511,7 +5512,7 @@ _AS510_0502 = {
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "05": {
-                NAME: "ac_input_power_total?", # mirrors a6.00
+                NAME: "ac_input_power_total?",  # mirrors a6.00
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -5519,7 +5520,7 @@ _AS510_0502 = {
     "a6": {
         BYTES: {
             "00": {
-                NAME: "input_power_total", # Or ac input or total/ac charge power?
+                NAME: "input_power_total",  # Or ac input or total/ac charge power?
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "02": {
@@ -5533,7 +5534,7 @@ _AS510_0502 = {
     "b2": {
         BYTES: {
             "00": {
-                NAME: "output_power_total", # Or ac output or total/ac discharge power?
+                NAME: "output_power_total",  # Or ac output or total/ac discharge power?
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "02": {
@@ -8051,6 +8052,7 @@ SOLIXMQTTMAP: Final[dict] = {
         },
         "0045": CMD_DEVICE_TIMEOUT_MIN,  # Options in minutes: 0 (Never), 30, 60, 120, 240, 360, 720, 1440
         "0046": CMD_DISPLAY_TIMEOUT_SEC,  # Options in seconds: 20, 30, 60, 300, 1800 seconds
+        "0048": CMD_SOC_LIMITS,  # max_soc: 80-100 %, min_soc: 0-20 %
         "004a": CMD_AC_OUTPUT_SWITCH,  # AC output switch: Disabled (0) or Enabled (1)
         "004b": CMD_DC_OUTPUT_SWITCH,  # DC output switch: Disabled (0) or Enabled (1)
         "004c": CMD_DISPLAY_MODE,  # Display brightness: Off (0), Low (1), Medium (2), High (3)
@@ -8077,6 +8079,8 @@ SOLIXMQTTMAP: Final[dict] = {
         "0830": _PPS_VERSIONS_0830,
         # Interval: ??
         "0840": _A1790_0405,
+        # Interval: ??
+        "0874": _A1790_0410,
     },
     # PPS F3800 Plus
     "A1790P": {
@@ -8092,6 +8096,7 @@ SOLIXMQTTMAP: Final[dict] = {
         },
         "0045": CMD_DEVICE_TIMEOUT_MIN,  # Options in minutes: 0 (Never), 30, 60, 120, 240, 360, 720, 1440
         "0046": CMD_DISPLAY_TIMEOUT_SEC,  # Options in seconds: 20, 30, 60, 300, 1800 seconds
+        "0048": CMD_SOC_LIMITS,  # max_soc: 80-100 %, min_soc: 0-20 %
         "004a": CMD_AC_OUTPUT_SWITCH,  # AC output switch: Disabled (0) or Enabled (1)
         "004b": CMD_DC_OUTPUT_SWITCH,  # DC output switch: Disabled (0) or Enabled (1)
         "004c": CMD_DISPLAY_MODE,  # Display brightness: Off (0), Low (1), Medium (2), High (3)
@@ -8118,6 +8123,8 @@ SOLIXMQTTMAP: Final[dict] = {
         "0830": _PPS_VERSIONS_0830,
         # Interval: ??
         "0840": _A1790_0405,
+        # Interval: ??
+        "0874": _A1790_0410,
     },
     # Solarbank PPS F3000
     "A1782": {

@@ -781,6 +781,7 @@ CMD_USB_PORT_SWITCH = {
     for port, idx in CHARGER_PORT_IDS.items()
 }
 
+
 CMD_AC_PORT_SWITCH = CMD_COMMON | {
     # Command: Charger AC port switch setting
     # COMMAND_NAME: Must be added depending on which port is to be switched,
@@ -795,6 +796,34 @@ CMD_AC_PORT_SWITCH = CMD_COMMON | {
     "a3": CMD_SWITCH["a2"]
     | {
         NAME: "set_ac_port_switch",
+    },
+}
+
+CMD_SOC_LIMITS = CMD_COMMON | {
+    # Command: PPS soc limit settings
+    COMMAND_NAME: SolixMqttCommands.soc_limits,
+    "a2": {
+        TYPE: DeviceHexDataTypes.sile.value,
+        BYTES: {
+            "00": {
+                NAME: "set_max_soc",  # max_soc: 80-100 %
+                TYPE: DeviceHexDataTypes.ui.value,
+                STATE_NAME: "max_soc",
+                VALUE_STATE: "max_soc",
+                VALUE_MIN: 80,
+                VALUE_MAX: 100,
+                VALUE_STEP: 1,
+            },
+            "01": {
+                NAME: "set_min_soc",  # min_soc: 0-20 %
+                TYPE: DeviceHexDataTypes.ui.value,
+                STATE_NAME: "power_cutoff",
+                VALUE_STATE: "power_cutoff",
+                VALUE_MIN: 0,
+                VALUE_MAX: 20,
+                VALUE_STEP: 1,
+            },
+        }
     },
 }
 
