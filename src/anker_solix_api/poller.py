@@ -1518,6 +1518,11 @@ async def poll_device_details(  # noqa: C901
                         attributes=attributes,
                         fromFile=fromFile,
                     )
+                    # fetch products once for PPS accessories
+                    if "products" not in api.account:
+                        api._update_account(
+                            {"products": await api.get_products(fromFile=fromFile)}
+                        )
             # fetch account currency list once for TOU price unit options
             if "currency_list" not in api.account and (
                 {ApiCategories.site_price} - exclude

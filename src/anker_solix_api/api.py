@@ -2124,9 +2124,7 @@ class AnkerSolixApi(AnkerSolixBaseApi):
         ]:
             # remove unnecessary keys from fitting device
             keylist = fitting.keys()
-            for key in [
-                x for x in ("img_url", "bt_ble_id", "link_time") if x in keylist
-            ]:
+            for key in [x for x in ("bt_ble_id", "link_time") if x in keylist]:
                 fitting.pop(key, None)
             fittings[fitting.get("device_sn")] = fitting
         self._update_dev({"device_sn": deviceSn, "fittings": fittings})

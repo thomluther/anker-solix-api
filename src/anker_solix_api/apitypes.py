@@ -763,6 +763,7 @@ AE103  Solarbank 4 E5000 Pro                    Plug-in Home Battery
 AE111  Solarbank Max                            Plug-in Home Battery
 A17X7  Smart Meter                              Accessory
 A17X8  Smart Plug                               Accessory
+A1504  MagStand Charging Station                Charger
 A1903  150W Charging Base                       Charger
 A2345  250W Prime Charger                       Charger
 A25X7  Prime Wireless Charger                   Charger
@@ -1529,6 +1530,7 @@ class SolixDeviceCategory:
     A17A4: str = SolixDeviceType.POWERCOOLER.value  # SOLIX Everfrost 2 40L
     A17A5: str = SolixDeviceType.POWERCOOLER.value  # SOLIX Everfrost 2 58L
     # Charging Stations
+    A1504: str = SolixDeviceType.CHARGER.value  # Anker MagStand Charging Station
     A1903: str = SolixDeviceType.CHARGER.value  # Anker 150W Prime Charger
     A2345: str = SolixDeviceType.CHARGER.value  # Anker 250W Prime Charger
     A2687: str = SolixDeviceType.CHARGER.value  # Anker 160W Prime Charger

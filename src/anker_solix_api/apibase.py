@@ -789,15 +789,16 @@ class AnkerSolixBaseApi:
                                     or str(device_mqtt.get("temp_unit_fahrenheit", ""))
                                     or 0
                                 )
+                                # notify MQTT device to update limit if it changed
                                 if (
                                     val := -4 if fahrenheit else -20
                                 ) != device_mqtt.get("target_temperature_min"):
-                                    update = True
+                                    notify = True
                                 device_mqtt["target_temperature_min"] = val
                                 if (val := 68 if fahrenheit else 20) != device_mqtt.get(
                                     "target_temperature_max"
                                 ):
-                                    update = True
+                                    notify = True
                                 device_mqtt["target_temperature_max"] = val
                         elif (
                             key
@@ -1432,7 +1433,32 @@ class AnkerSolixBaseApi:
                                 model
                             ) or EMBEDDED_THEMES.get("default", {})
                         # notify MQTT device to update active active theme
-                        notify = True
+                    elif "ac_adapter_pn" in check_values:
+                        # PN is available once adapter is bound to the device
+                        adapter_pn = check_values.get("ac_adapter_pn")
+                        fittings = device.get("fittings") or {}
+                        asn = check_values.get("ac_adapter_sn")
+                        if adapter_pn and asn and not fittings:
+                            # add fitting to api cache with lookup of additional values
+                            product = self.account.get("products", {}).get(
+                                adapter_pn, {}
+                            )
+                            api._update_dev(
+                                {
+                                    "device_sn": sn,
+                                    "fittings": {
+                                        asn: {
+                                            "device_sn": asn,
+                                            "device_pn": adapter_pn,
+                                            "device_name": product.get("name")
+                                            or "Generator Input Adapter",
+                                            "img_url": product.get("img_url") or "",
+                                        }
+                                    },
+                                }
+                            )
+                        elif fittings and not adapter_pn:
+                            fittings.clear()
                     # update marker should also indicate increase in extracted keys
                     updated = updated or (oldsize != len(device_mqtt))
                     # notify registered devices if new mqtt data cache was generated or dynamic description state changed
@@ -2084,6 +2110,32 @@ class AnkerSolixBaseApi:
             )
         return (resp.get("data") or {}).get("productsInfo") or []
 
+    async def get_accessory_list(self, fromFile: bool = False) -> list:
+        r"""Get the accessory list. The response fields will show supported accessories.
+
+        Example data:
+        "data": [
+        {"name": "Double Voltage Hub","img_url": "https://public-aiot-ohi-prod.s3.dualstack.us-east-2.amazonaws.com/anker-power/public/product/2025/05/23/iot-admin/B0vgsuMLg895hr5c/picl_A17D4_normal.png",
+            "index": 1,"product_code": "A17D4","custom_fields": "","net_img_url": "https://public-aiot-ohi-prod.s3.dualstack.us-east-2.amazonaws.com/anker-power/public/product/2025/05/23/iot-admin/kMbcwtdT3zNXM1d8/A17D4_gudie.png",
+            "net_guideline": "Press the button until the light flashing.","p_codes": null,"conn_confirm_model": 0,"conn_confirm_img": "","conn_confirm_tips": "","ble_img_url": ""},
+        {"name": "SOLIX Generator Input Adapter","img_url": "https://public-aiot-ohi-prod.s3.dualstack.us-east-2.amazonaws.com/anker-power/public/product/2024/12/23/iot-admin/jlyKUXzsT1sFbOgp/picl_A17D0_normal.png",
+            "index": 2,"product_code": "A17D0","custom_fields": "","net_img_url": "https://public-aiot-ohi-prod.s3.dualstack.us-east-2.amazonaws.com/anker-power/public/product/2024/12/23/iot-admin/8pj1UNRWYynwFFz8/A1790P_guide.gif",
+            "net_guideline": "Connect SOLIX F3800 Plus and generator respectively","p_codes": null,"conn_confirm_model": 0,"conn_confirm_img": "","conn_confirm_tips": "","ble_img_url": ""},
+        {"name": "Double Power Hub","img_url": "https://public-aiot-ohi-prod.s3.dualstack.us-east-2.amazonaws.com/anker-power/public/product/2024/05/10/iot-admin/i6uj5Etj3UWvFYqI/picl_A17B2_normal.png",
+            "index": 1,"product_code": "A17B2","custom_fields": "","net_img_url": "https://public-aiot-ohi-prod.s3.dualstack.us-east-2.amazonaws.com/anker-power/public/product/2024/05/10/iot-admin/uo8ZtUudDK7QD6go/A1790_guide.gif",
+            "net_guideline": "Press the IoT button and the logo starts flashing.","p_codes": null,"conn_confirm_model": 0,"conn_confirm_img": "","conn_confirm_tips": "","ble_img_url": ""}]
+        """
+        if fromFile:
+            resp = await self.apisession.loadFromFile(
+                Path(self.testDir())
+                / f"{API_FILEPREFIXES['get_product_accessories']}.json"
+            )
+        else:
+            resp = await self.apisession.request(
+                "post", API_ENDPOINTS["get_product_accessories"]
+            )
+        return resp.get("data") or []
+
     async def get_products(self, fromFile: bool = False) -> dict:
         """Compose the supported Anker and third platform products into a condensed dictionary."""
 
@@ -2123,6 +2175,13 @@ class AnkerSolixBaseApi:
                         "name": str(platform.get("name") or "").strip(),
                         "platform": str(platform.get("category") or "").strip(),
                         # "img_url": platform.get("imgUrl"),
+                    }
+            for platform in await self.get_accessory_list(fromFile=fromFile):
+                if (pn := platform.get("product_code") or "") and pn not in products:
+                    products[pn] = {
+                        "name": str(platform.get("name") or "").strip(),
+                        "platform": "Accessory",
+                        "img_url": platform.get("img_url"),
                     }
             # get_third_platforms_list does no longer show 3rd platform products, skip query until data provided again
             # see https://github.com/thomluther/anker-solix-api/issues/172

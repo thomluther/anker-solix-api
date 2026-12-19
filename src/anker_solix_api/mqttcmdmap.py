@@ -30,6 +30,9 @@ FACTOR: Final[str] = (
 SIGNED: Final[str] = (
     "signed"  # Boolean flag to indicate the value decoder to use given value decoding signing (required if different than default field type signing)
 )
+VALUES: Final[str] = (
+    "values"  # to specify how many values the field may include (typically for version fields)
+)
 HEX: Final[str] = (
     "hex"  # Boolean flag to indicate the value decoder to use given hex bytes as hex string
 )

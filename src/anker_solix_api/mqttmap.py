@@ -156,6 +156,7 @@ from .mqttcmdmap import (
     VALUE_OPTIONS_STATE,
     VALUE_STATE,
     VALUE_STEP,
+    VALUES,
     SolixMqttCommands,
 )
 
@@ -230,7 +231,7 @@ _A1722_0405 = {
         NAME: "output_power_total"
     },  # Output in W (int), including the LED power. DC power inclusion to be validated
     "b0": {NAME: "ac_input_plug_status"},  # 0: Disconnected, 1: connected
-    "b1": {NAME: "sw_version", "values": 1},  # Main firmware version
+    "b1": {NAME: "sw_version", VALUES: 1},  # Main firmware version
     "b7": {NAME: "ac_output_power_status?"},  # Mirrors cb
     "b8": {NAME: "charging_status"},  # Inactive (0), Solar (1), AC Input (2), Both (3)
     "b9": {NAME: "temperature", SIGNED: True},  # In Celsius
@@ -306,7 +307,7 @@ _A1725_0405 = {
     },  # Total input power (solar + C3 input when charging)
     "ad": {NAME: "dc_output_power_total"},  # Total USB output power
     "af": {NAME: "battery_soc_ah", FACTOR: 0.001},  # Battery SOC (Ah)
-    "b0": {NAME: "sw_version", "values": 1},  # Main firmware version
+    "b0": {NAME: "sw_version", VALUES: 1},  # Main firmware version
     "b5": {NAME: "temperature", SIGNED: True},  # In Celsius
     "b6": {NAME: "battery_status"},  # Battery status: 0=idle, 1=discharge, 2=charge
     "b7": {NAME: "battery_soc"},  # Battery state of charge (%)
@@ -364,11 +365,11 @@ _A1728_0405 = {
     "ac": {NAME: "dc_input_power_total"},  # DC input power total (solar + USB-C input)
     "ad": {NAME: "dc_output_power_total"},  # Total DC output power for all ports
     "af": {NAME: "battery_soc_ah", FACTOR: 0.001},  # Battery SOC (Ah)
-    "b0": {NAME: "sw_version", "values": 1},  # Main firmware version
-    # "b1": {NAME: "version1?", "values": 1},  # Version?
-    # "b2": {NAME: "version2?", "values": 1},  # Version?
-    # "b3": {NAME: "version3?", "values": 1},  # Same as main firmware version
-    # "b4": {NAME: "version4?", "values": 1},  # Same as main firmware version
+    "b0": {NAME: "sw_version", VALUES: 1},  # Main firmware version
+    # "b1": {NAME: "version1?", VALUES: 1},  # Version?
+    # "b2": {NAME: "version2?", VALUES: 1},  # Version?
+    # "b3": {NAME: "version3?", VALUES: 1},  # Same as main firmware version
+    # "b4": {NAME: "version4?", VALUES: 1},  # Same as main firmware version
     "b5": {NAME: "temperature", SIGNED: True},  # In Celsius
     "b6": {
         NAME: "battery_status",  # Battery status: Inactive (0), Discharging (1), Charging (2)
@@ -446,9 +447,9 @@ _A1753_0405 = {
     "b0": {
         NAME: "output_power_total"
     },  # Combined AC + DC output power (W), includes LED lamp (1-3 W)
-    "b3": {NAME: "sw_version", "values": 1},  # Main firmware version
-    "b9": {NAME: "sw_expansion", "values": 1},  # Expansion firmware version
-    "ba": {NAME: "sw_controller", "values": 1},  # Controller firmware version
+    "b3": {NAME: "sw_version", VALUES: 1},  # Main firmware version
+    "b9": {NAME: "sw_expansion", VALUES: 1},  # Expansion firmware version
+    "ba": {NAME: "sw_controller", VALUES: 1},  # Controller firmware version
     "bb": {
         NAME: "ac_output_status"
     },  # AC inverter: Off (0), On (1); mirrors switch state d7
@@ -534,9 +535,9 @@ _A1761_0405 = {
     "ae": {NAME: "dc_input_power"},  # DC input power (solar/car charging)
     "af": {NAME: "photovoltaic_power"},  # Solar input
     "b0": {NAME: "output_power_total"},  # Combined AC DC output power
-    "b3": {NAME: "sw_version", "values": 1},  # Main firmware version
-    "b9": {NAME: "sw_expansion", "values": 1},  # Expansion firmware version
-    "ba": {NAME: "sw_controller", "values": 1},  # Controller firmware version
+    "b3": {NAME: "sw_version", VALUES: 1},  # Main firmware version
+    "b9": {NAME: "sw_expansion", VALUES: 1},  # Expansion firmware version
+    "ba": {NAME: "sw_controller", VALUES: 1},  # Controller firmware version
     "bb": {
         NAME: "ac_output_status"
     },  # AC inverter: Off (0), On (1); mirrors switch state d7
@@ -608,7 +609,7 @@ _A1763_0421 = {
             "26": {
                 NAME: "sw_version",
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
         }
@@ -1014,19 +1015,19 @@ _A1763_0421 = {
             "00": {
                 NAME: "sw_version",
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
             "16": {
                 NAME: "bms_version",
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
             "24": {
                 NAME: "hw_version",
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
         }
@@ -1053,7 +1054,7 @@ _A1783_0421 = {
             "26": {
                 NAME: "sw_version",
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
             "30": {
@@ -1352,7 +1353,7 @@ _A1783_0421 = {
                 # 4 bytes LE, u32 reads 0xMMmmppbb
                 NAME: "exp_1_version",  # app: subPackageVersion
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
             {
@@ -1572,38 +1573,38 @@ _A1783_0421 = {
             "00": {
                 NAME: "mcu_version",
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
             "04": {
                 NAME: "sub_mcu_version",
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
             # "08"  # MPPT Version is never written and reads v0.0.0.0.
             "12": {
                 NAME: "inverter_version",  # v0.0.0.0 unless the inverter is energised, by either AC path
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
             "16": {
                 NAME: "bms_version",
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
             "20": {
                 NAME: "sub_package_version",
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
             "24": {
                 NAME: "hw_version",  # Comms module firmware version (app moduleVersion)
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
         }
@@ -1714,9 +1715,9 @@ _A1780_0405 = {
     "ae": {NAME: "dc_input_power"},  # DC input power (solar/car charging)
     "af": {NAME: "photovoltaic_power"},  # Solar input
     "b0": {NAME: "output_power_total"},  # Combined AC DC output power
-    "b3": {NAME: "sw_version", "values": 1},  # Main firmware version
-    "b9": {NAME: "sw_expansion", "values": 1},  # Expansion firmware version
-    "ba": {NAME: "sw_controller", "values": 1},  # Controller firmware version
+    "b3": {NAME: "sw_version", VALUES: 1},  # Main firmware version
+    "b9": {NAME: "sw_expansion", VALUES: 1},  # Expansion firmware version
+    "ba": {NAME: "sw_controller", VALUES: 1},  # Controller firmware version
     "bc": {
         NAME: "charging_status",  # Inactive (0), Solar (1), AC Input (2), Both (3)
     },
@@ -1797,8 +1798,8 @@ _A1772_0405 = {
     "ae": {NAME: "dc_input_power"},  # DC input power (solar/car charging)
     "af": {NAME: "input_power_total"},  # Mirrors AC input while charging from AC only
     "b0": {NAME: "output_power_total"},  # Combined AC DC output power
-    "b3": {NAME: "sw_version", "values": 1},  # Main firmware version
-    "ba": {NAME: "sw_controller", "values": 1},  # Controller firmware version
+    "b3": {NAME: "sw_version", VALUES: 1},  # Main firmware version
+    "ba": {NAME: "sw_controller", VALUES: 1},  # Controller firmware version
     "bc": {
         NAME: "charging_status",  # Inactive (0), Solar (1), AC Input (2), Both (3)
     },
@@ -2397,6 +2398,19 @@ _A1790_0405 = {
         NAME: "device_timeout_minutes"
     },  # Device auto-off timeout (minutes): 0 (Never), 30, 60, 120, 240, 360, 720, 1440
     "cf": {NAME: "display_timeout_seconds"},  # User Setting (in seconds)
+    "d1": {
+        # sile field with 2 SOC values for newer firmware
+        BYTES: {
+            "00": {
+                NAME: "min_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "01": {
+                NAME: "max_soc",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+        }
+    },
     "d3": {NAME: "ac_output_power_switch_dup?"},  # Duplicate of bc?
     "d4": {
         NAME: "dc_output_power_switch"
@@ -2449,8 +2463,9 @@ _A1790_0405 = {
         # AC adapter field
         BYTES: {
             "01": {
-                NAME: "ac_adapter_version?",
+                NAME: "ac_adapter_version", # 2009
                 TYPE: DeviceHexDataTypes.sile.value,
+                VALUES: 4,
             },
             "03": {
                 # SN goes 0 when adapter unplugged
@@ -2606,9 +2621,9 @@ _A17C1_0405 = {
     "a2": {NAME: "device_sn"},
     "a3": {NAME: "main_battery_soc"},  # controller battery only
     "a5": {NAME: "error_code"},
-    "a6": {NAME: "sw_version", "values": 4},
-    "a7": {NAME: "sw_controller?", "values": 4},
-    "a8": {NAME: "sw_expansion", "values": 4},
+    "a6": {NAME: "sw_version", VALUES: 4},
+    "a7": {NAME: "sw_controller?", VALUES: 4},
+    "a8": {NAME: "sw_expansion", VALUES: 4},
     "a9": {NAME: "temp_unit_fahrenheit"},
     "aa": {NAME: "temperature", SIGNED: True},
     "ab": {NAME: "photovoltaic_power", FACTOR: 0.1},
@@ -2797,9 +2812,9 @@ _A17C5_0405 = {
     "a4": {NAME: "battery_status"},  # 0: Standby; ?: Discharging; 2: Charging;
     "a5": {NAME: "temperature", SIGNED: True},
     "a6": {NAME: "battery_soc"},
-    "a7": {NAME: "sw_version", "values": 4},
-    "a8": {NAME: "sw_controller?", "values": 4},
-    "a9": {NAME: "sw_expansion", "values": 4},
+    "a7": {NAME: "sw_version", VALUES: 4},
+    "a8": {NAME: "sw_controller?", VALUES: 4},
+    "a9": {NAME: "sw_expansion", VALUES: 4},
     "ab": {NAME: "photovoltaic_power"},
     "ac": {NAME: "battery_power_signed"},
     "ad": {NAME: "output_power"},
@@ -3023,9 +3038,9 @@ _AE103_0405 = {
     "a4": {NAME: "battery_status"},  # 0: Standby; ?: Discharging; 2: Charging;
     "a5": {NAME: "temperature", SIGNED: True},
     # "a6": {NAME: "battery_soc"}, # shows 0 , is this a bug? There is no other field indicating overall SOC
-    "a7": {NAME: "sw_version", "values": 4},
-    "a8": {NAME: "sw_controller?", "values": 4},
-    "a9": {NAME: "sw_expansion", "values": 4},
+    "a7": {NAME: "sw_version", VALUES: 4},
+    "a8": {NAME: "sw_controller?", VALUES: 4},
+    "a9": {NAME: "sw_expansion", VALUES: 4},
     "ab": {NAME: "photovoltaic_power"},
     "ac": {NAME: "battery_power_signed"},
     "ad": {NAME: "output_power"},
@@ -3263,9 +3278,9 @@ _A17E1_0405 = {
     },  # charging_status: 0=inactive, 1=discharging, 2=charging
     "a5": {NAME: "temperature", SIGNED: True},
     "a6": {NAME: "battery_soc?"},
-    "a7": {NAME: "sw_version", "values": 4},
-    "a8": {NAME: "sw_controller", "values": 4},
-    "a9": {NAME: "sw_expansion", "values": 4},  # Expansion firmware version
+    "a7": {NAME: "sw_version", VALUES: 4},
+    "a8": {NAME: "sw_controller", VALUES: 4},
+    "a9": {NAME: "sw_expansion", VALUES: 4},  # Expansion firmware version
     "ab": {NAME: "photovoltaic_power"},
     "ac": {NAME: "battery_power_signed"},
     "ad": {NAME: "ac_output_power"},  # inverter AC output
@@ -3404,9 +3419,9 @@ _AX170_0405 = (
         TOPIC: "param_info",
         "a2": {NAME: "device_sn"},
         "a6": {NAME: "battery_soc_total"},  # Average SOC of all devices in system
-        "a7": {NAME: "sw_version", "values": 4},
-        "a8": {NAME: "sw_controller", "values": 4},
-        "a9": {NAME: "hw_version", "values": 4},
+        "a7": {NAME: "sw_version", VALUES: 4},
+        "a8": {NAME: "sw_controller", VALUES: 4},
+        "a9": {NAME: "hw_version", VALUES: 4},
         "ab": {
             NAME: "pv_power_total"
         },  # Total PV power from all devices in system? Only verified with 1 E10 Module
@@ -3663,7 +3678,7 @@ _A7320_0405 = {
             },
         }
     },
-    "a7": {NAME: "sw_version?", "values": 4},
+    "a7": {NAME: "sw_version?", VALUES: 4},
     "aa": {
         BYTES: {
             "00": {
@@ -4073,7 +4088,7 @@ _A2345_0306 = {
 
 _A2345_0a00 = (
     {
-        "a2": {NAME: "sw_version", "values": 4},
+        "a2": {NAME: "sw_version", VALUES: 4},
         "a3": {  # Port fault bits (u16, high byte 0). latched after 5 non-zero reads, cleared after 10 zero.
             BYTES: {
                 "00": [
@@ -4726,7 +4741,7 @@ _AS220_0421 = {
             "26": {
                 NAME: "sw_version",
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
         }
@@ -5041,13 +5056,13 @@ _AS220_0421 = {
             "00": {
                 NAME: "sw_version",
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
             "24": {
                 NAME: "hw_version",
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
         }
@@ -5130,7 +5145,7 @@ _AS510_0421 = {
             "26": {
                 NAME: "sw_version",
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
         }
@@ -5451,13 +5466,13 @@ _AS510_0421 = {
             "00": {
                 NAME: "sw_version",
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
             "24": {
                 NAME: "hw_version",
                 TYPE: DeviceHexDataTypes.var.value,
-                "values": 4,
+                VALUES: 4,
                 REVERSED: True,
             },
         }
@@ -5601,7 +5616,7 @@ _DOCK_0405 = (
         # multisystem message
         TOPIC: "param_info",
         "a2": {NAME: "device_sn"},
-        "a3": {NAME: "sw_version", "values": 4},
+        "a3": {NAME: "sw_version", VALUES: 4},
         "a5": {NAME: "ac_output_power_signed"},
         "a6": {
             NAME: "device_output_power_signed_total",
@@ -5871,9 +5886,9 @@ _EV_CHARGER_0405 = {
     "ea": {NAME: "weekend_end_time", SIGNED: False},  # sile: hour * 256 + sec
     "eb": {NAME: "weekend_mode"},  # 1: same, 2: different
     "ec": {NAME: "schedule_mode"},  # 0: normal, 1: smart
-    "f1": {NAME: "sw_version", "values": 4},
-    "f2": {NAME: "sw_controller", "values": 4},
-    "f3": {NAME: "hw_version", "values": 4},
+    "f1": {NAME: "sw_version", VALUES: 4},
+    "f2": {NAME: "sw_controller", VALUES: 4},
+    "f3": {NAME: "hw_version", VALUES: 4},
     "fe": {NAME: "min_current_limit"},  # 6 A
 }
 
@@ -5961,8 +5976,8 @@ _A17A5_0405 = {
     },  # a6/a7/a9/aa values are reported in this unit (34/33/0/0 °F became 1/1/-17/-17 °C on switching)
     "b1": {NAME: "ac_input_power"},
     "b2": {NAME: "dc_input_power"},
-    "b5": {NAME: "sw_version", TYPE: DeviceHexDataTypes.sile.value, "values": 4},
-    "b6": {NAME: "mcu_version", TYPE: DeviceHexDataTypes.sile.value, "values": 4},
+    "b5": {NAME: "sw_version", TYPE: DeviceHexDataTypes.sile.value, VALUES: 4},
+    "b6": {NAME: "mcu_version", TYPE: DeviceHexDataTypes.sile.value, VALUES: 4},
     "d0": {
         # battery 1 field (right slot), only one battery supplies the cooler at a time
         BYTES: {
@@ -8233,9 +8248,9 @@ SOLIXMQTTMAP: Final[dict] = {
             "a3": {NAME: "battery_soc"},
             "a4": {NAME: "405_unknown_1?"},
             "a5": {NAME: "error_code"},
-            "a6": {NAME: "sw_version", "values": 1},
-            "a7": {NAME: "sw_controller", "values": 1},
-            "a8": {NAME: "hw_version", "values": 1},
+            "a6": {NAME: "sw_version", VALUES: 1},
+            "a7": {NAME: "sw_controller", VALUES: 1},
+            "a8": {NAME: "hw_version", VALUES: 1},
             "a9": {NAME: "temp_unit_fahrenheit"},
             "aa": {NAME: "temperature", SIGNED: True},
             "ab": {NAME: "photovoltaic_power"},
@@ -8648,8 +8663,8 @@ SOLIXMQTTMAP: Final[dict] = {
             # Interval: ~5 seconds, but only with realtime trigger
             TOPIC: "param_info",
             "a2": {NAME: "device_sn"},
-            "a6": {NAME: "sw_version", "values": 4},
-            "a7": {NAME: "sw_controller", "values": 4},
+            "a6": {NAME: "sw_version", VALUES: 4},
+            "a7": {NAME: "sw_controller", VALUES: 4},
             "a8": {NAME: "grid_to_home_power"},
             "a9": {NAME: "pv_to_grid_power"},
             "aa": {NAME: "grid_import_energy", FACTOR: 0.01},
@@ -8664,7 +8679,7 @@ SOLIXMQTTMAP: Final[dict] = {
             # Interval: ~5 seconds, but only with realtime trigger
             TOPIC: "param_info",
             "a2": {NAME: "device_sn"},
-            "a6": {NAME: "sw_version", "values": 4, REVERSED: True},
+            "a6": {NAME: "sw_version", VALUES: 4, REVERSED: True},
             "a8": {NAME: "grid_power_signed_l1"},
             "a9": {NAME: "grid_power_signed_l2"},
             "aa": {NAME: "grid_power_signed_l3"},
@@ -8706,8 +8721,8 @@ SOLIXMQTTMAP: Final[dict] = {
             TOPIC: "param_info",
             "a2": {NAME: "device_sn"},
             "a3": {NAME: "grid_status"},
-            "a6": {NAME: "sw_version", "values": 4},
-            "a7": {NAME: "sw_controller", "values": 4},
+            "a6": {NAME: "sw_version", VALUES: 4},
+            "a7": {NAME: "sw_controller", VALUES: 4},
             "b1": {NAME: "grid_power_signed_l1"},  # negative = Export
             "b2": {NAME: "grid_power_signed_l2"},  # negative = Export
             "b3": {NAME: "grid_power_signed"},  # negative = Export
@@ -8734,7 +8749,7 @@ SOLIXMQTTMAP: Final[dict] = {
             # Interval: ~5 seconds, but only with realtime trigger
             TOPIC: "param_info",
             "a2": {NAME: "device_sn"},
-            "a6": {NAME: "sw_version", "values": 4},
+            "a6": {NAME: "sw_version", VALUES: 4},
             "a8": {NAME: "grid_to_home_power"},
             "a9": {NAME: "pv_to_grid_power"},
             "aa": {NAME: "grid_import_energy", FACTOR: 0.01},
@@ -8778,8 +8793,8 @@ SOLIXMQTTMAP: Final[dict] = {
             "a2": {NAME: "device_sn"},
             "a4": {NAME: "ac_output_power_switch"},  # Off (0), On (1)
             "a5": {NAME: "error_code"},
-            "a6": {NAME: "sw_version", "values": 4},
-            "a7": {NAME: "sw_controller", "values": 4},
+            "a6": {NAME: "sw_version", VALUES: 4},
+            "a7": {NAME: "sw_controller", VALUES: 4},
             "a8": {NAME: "voltage", "factor": 0.1},
             "a9": {NAME: "current", "factor": 0.01},
             "aa": {NAME: "power", "factor": 0.1},

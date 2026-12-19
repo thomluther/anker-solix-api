@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
 # Define supported Models for this class
 MODELS = {
+    "A1504",  #  MagStand Charging Station
     "A1903",  #  150W Charging Base
     "A2345",  #  250W Prime Charger
     "A25X7",  #  Prime Wireless Charger
