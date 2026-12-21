@@ -5568,9 +5568,9 @@ _AS510_0502 = {
             "00": {NAME: "total_input_power", TYPE: DeviceHexDataTypes.sile.value},
             "02": {NAME: "total_input_window_energy", TYPE: DeviceHexDataTypes.sile.value},
             "06": {NAME: "ac_input_power", TYPE: DeviceHexDataTypes.sile.value},
-            "08": {NAME: "ac_input_energy", TYPE: DeviceHexDataTypes.sile.value},
+            "08": {NAME: "ac_input_energy", TYPE: DeviceHexDataTypes.sile.value},  # consumed during this 300 s window, not cumulative
             "12": {NAME: "dc_input_power_window", TYPE: DeviceHexDataTypes.sile.value},
-            "14": {NAME: "dc_input_window_energy", TYPE: DeviceHexDataTypes.sile.value},
+            "14": {NAME: "dc_input_window_energy", TYPE: DeviceHexDataTypes.sile.value},  # consumed during this 300 s window, not cumulative
         }
     },
     "c1": {
@@ -5579,9 +5579,9 @@ _AS510_0502 = {
             "00": {NAME: "total_output_power", TYPE: DeviceHexDataTypes.sile.value},
             "02": {NAME: "total_output_window_energy", TYPE: DeviceHexDataTypes.sile.value},
             "06": {NAME: "ac_output_power", TYPE: DeviceHexDataTypes.sile.value},
-            "08": {NAME: "ac_output_energy", TYPE: DeviceHexDataTypes.sile.value},
+            "08": {NAME: "ac_output_energy", TYPE: DeviceHexDataTypes.sile.value},  # consumed during this 300 s window, not cumulative
             "12": {NAME: "dc_output_power_window", TYPE: DeviceHexDataTypes.sile.value},
-            "14": {NAME: "dc_output_window_energy", TYPE: DeviceHexDataTypes.sile.value},
+            "14": {NAME: "dc_output_window_energy", TYPE: DeviceHexDataTypes.sile.value},  # consumed during this 300 s window, not cumulative
         }
     },
     "fd": {NAME: "local_timestamp"},
