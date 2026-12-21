@@ -5499,7 +5499,9 @@ _AS510_0421 = {
 }
 
 _AS510_0502 = {
-    # S5000 state info with aggregated energies (Wh counters with factor 0.001 -> kWh)?
+    # S5000 state info. c0/c1 contain [TOTAL][AC][DC] records:
+    # [power:2 LE W][300 s window energy:2 LE 0.1 Wh][pad:2].
+    # a6/b2 contain cumulative all-time input/output energy (0.1 Wh raw units).
     TOPIC: "state_info",
     "a2": {
         BYTES: {
@@ -5537,7 +5539,8 @@ _AS510_0502 = {
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "02": {
-                NAME: "charged_energy",
+                # cumulative all-time input energy (0.1 Wh raw units)
+                NAME: "input_energy_total",
                 TYPE: DeviceHexDataTypes.var.value,
                 SIGNED: False,
                 FACTOR: 0.0001,
@@ -5551,7 +5554,8 @@ _AS510_0502 = {
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "02": {
-                NAME: "discharged_energy",
+                # cumulative all-time output energy (0.1 Wh raw units)
+                NAME: "output_energy_total",
                 TYPE: DeviceHexDataTypes.var.value,
                 SIGNED: False,
                 FACTOR: 0.0001,
@@ -5559,24 +5563,24 @@ _AS510_0502 = {
         }
     },
     "c0": {
-        # Input records: [total][AC][DC], each [power][window energy][pad].
+        # Input records: [total][AC][DC], each [power W][300 s window energy 0.1 Wh][pad].
         BYTES: {
             "00": {NAME: "total_input_power", TYPE: DeviceHexDataTypes.sile.value},
             "02": {NAME: "total_input_window_energy", TYPE: DeviceHexDataTypes.sile.value},
-            "06": {NAME: "ac_input_power_win", TYPE: DeviceHexDataTypes.sile.value},
-            "08": {NAME: "ac_input_window_energy", TYPE: DeviceHexDataTypes.sile.value},
-            "12": {NAME: "dc_input_power_win", TYPE: DeviceHexDataTypes.sile.value},
+            "06": {NAME: "ac_input_power", TYPE: DeviceHexDataTypes.sile.value},
+            "08": {NAME: "ac_input_energy", TYPE: DeviceHexDataTypes.sile.value},
+            "12": {NAME: "dc_input_power_window", TYPE: DeviceHexDataTypes.sile.value},
             "14": {NAME: "dc_input_window_energy", TYPE: DeviceHexDataTypes.sile.value},
         }
     },
     "c1": {
-        # Output records: [total][AC][DC], each [power][window energy][pad].
+        # Output records: [total][AC][DC], each [power W][300 s window energy 0.1 Wh][pad].
         BYTES: {
             "00": {NAME: "total_output_power", TYPE: DeviceHexDataTypes.sile.value},
             "02": {NAME: "total_output_window_energy", TYPE: DeviceHexDataTypes.sile.value},
-            "06": {NAME: "ac_output_power_win", TYPE: DeviceHexDataTypes.sile.value},
-            "08": {NAME: "ac_output_window_energy", TYPE: DeviceHexDataTypes.sile.value},
-            "12": {NAME: "dc_output_power_win", TYPE: DeviceHexDataTypes.sile.value},
+            "06": {NAME: "ac_output_power", TYPE: DeviceHexDataTypes.sile.value},
+            "08": {NAME: "ac_output_energy", TYPE: DeviceHexDataTypes.sile.value},
+            "12": {NAME: "dc_output_power_window", TYPE: DeviceHexDataTypes.sile.value},
             "14": {NAME: "dc_output_window_energy", TYPE: DeviceHexDataTypes.sile.value},
         }
     },
