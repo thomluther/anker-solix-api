@@ -5125,7 +5125,7 @@ _AS220_0503 = {
 _AS510_0421 = {
     # S5000 param info, live-verified vs the App on fw 1.0.3.6 and re-verified on
     # fw 1.0.3.9 (all offsets below decode; dd is never sent). Cloud-controlled features
-    # are decoded read-only, like every other model; only writes are omitted. Tags a9, b7,
+    # are decoded read-only, like every other model; only writes are omitted. Tags b7,
     # c6, d8, e0, f8 and fa are sent but stay unmapped: they never vary with AC output
     # 120V/240V/off, backup_soc, charge limit, device timeout, display switch, the
     # pv_power_limit attribute, or a REST charging-plan change confirmed by read-back
@@ -5285,7 +5285,7 @@ _AS510_0421 = {
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "04": {
-                NAME: "dc_input_power_total?",  # 0 in every frame of this capture (no DC input connected on the test unit)
+                NAME: "dc_input_power_total",  # DC input power total (solar / car charging)
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "06": {
@@ -5333,14 +5333,27 @@ _AS510_0421 = {
         }
     },
     "a8": {
-        # dc_input plug/power? (no DC input): unconfirmed.
+        # Low-voltage PV input; live unit: disconnected (0 W).
         BYTES: {
             "00": {
-                NAME: "dc_input_plug_status?",  # 0: Disconnected, 1: connected
+                NAME: "dc_input_plug_status",  # 0: Disconnected, 1: connected
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "dc_input_power?",
+                NAME: "dc_input_power",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
+    "a9": {
+        # High-voltage PV input; live unit: connected at 77 W.
+        BYTES: {
+            "00": {
+                NAME: "dc_input_plug_status_high_voltage",
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "01": {
+                NAME: "dc_input_power_high_voltage",
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -5543,6 +5556,28 @@ _AS510_0502 = {
                 SIGNED: False,
                 FACTOR: 0.0001,
             },
+        }
+    },
+    "c0": {
+        # Input records: [total][AC][DC], each [power][window energy][pad].
+        BYTES: {
+            "00": {NAME: "total_input_power", TYPE: DeviceHexDataTypes.sile.value},
+            "02": {NAME: "total_input_window_energy", TYPE: DeviceHexDataTypes.sile.value},
+            "06": {NAME: "ac_input_power_win", TYPE: DeviceHexDataTypes.sile.value},
+            "08": {NAME: "ac_input_window_energy", TYPE: DeviceHexDataTypes.sile.value},
+            "12": {NAME: "dc_input_power_win", TYPE: DeviceHexDataTypes.sile.value},
+            "14": {NAME: "dc_input_window_energy", TYPE: DeviceHexDataTypes.sile.value},
+        }
+    },
+    "c1": {
+        # Output records: [total][AC][DC], each [power][window energy][pad].
+        BYTES: {
+            "00": {NAME: "total_output_power", TYPE: DeviceHexDataTypes.sile.value},
+            "02": {NAME: "total_output_window_energy", TYPE: DeviceHexDataTypes.sile.value},
+            "06": {NAME: "ac_output_power_win", TYPE: DeviceHexDataTypes.sile.value},
+            "08": {NAME: "ac_output_window_energy", TYPE: DeviceHexDataTypes.sile.value},
+            "12": {NAME: "dc_output_power_win", TYPE: DeviceHexDataTypes.sile.value},
+            "14": {NAME: "dc_output_window_energy", TYPE: DeviceHexDataTypes.sile.value},
         }
     },
     "fd": {NAME: "local_timestamp"},
