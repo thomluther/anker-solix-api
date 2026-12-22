@@ -7922,6 +7922,17 @@ SOLIXMQTTMAP: Final[dict] = {
     # The 0090 backup_soc/pps_usage_mode group was never answered and stays unmapped.
     "AS510": {
         "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
+        "005e": {
+            # Backup charge plan command group
+            COMMAND_LIST: [
+                SolixMqttCommands.backup_charge_storm_guard,  # field a3, a4, a5
+                SolixMqttCommands.backup_charge_plan,  # field a3-a5
+                SolixMqttCommands.backup_charge_timestamps,  # field a6-a8
+            ],
+            SolixMqttCommands.backup_charge_storm_guard: CMD_BACKUP_STORM_GUARD_SWITCH_V2,
+            SolixMqttCommands.backup_charge_plan: CMD_BACKUP_SWITCH_V2,
+            SolixMqttCommands.backup_charge_timestamps: CMD_BACKUP_PLAN_TIMESTAMPS_V2,
+        },
         "0093": {
             COMMAND_LIST: [
                 SolixMqttCommands.pps_custom_schedule,  # field a2
