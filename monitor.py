@@ -1054,7 +1054,7 @@ class AnkerSolixApiMonitor:
                         m5 = cm and mqtt.get(f"device_{i}_type", "")
                         m6 = cm and mqtt.get(f"device_{i}_temperature", "")
                         if m6 and mqtt.get("temp_unit_fahrenheit"):
-                            m6 = f"{float(m6) * 9 / 5 + 32:>4} °F"
+                            m6 = f"{float(m6) * 1.8 + 32:>4} °F"
                         else:
                             m6 = f"{m6 or '---':>4} {'°F' if fa_unit else '°C'}"
                         CONSOLE.info(
@@ -1243,7 +1243,7 @@ class AnkerSolixApiMonitor:
                 else:
                     m4 = cm and mqtt.get("temperature", "")
                     if m4 and mqtt.get("temp_unit_fahrenheit"):
-                        m4 = f"{float(m4) * 9 / 5 + 32:>4} °F"
+                        m4 = f"{float(m4) * 1.8 + 32:>4} °F"
                     else:
                         m4 = f"{m4 or '---':>4} {'°F' if fa_unit else '°C'}"
                     CONSOLE.info(
@@ -1284,7 +1284,7 @@ class AnkerSolixApiMonitor:
                 if m1 or m2:
                     m3 = cm and mqtt.get("temperature", "")
                     if m3 and mqtt.get("temp_unit_fahrenheit"):
-                        tmp = f"{float(m3) * 9 / 5 + 32:>4} °F"
+                        tmp = f"{float(m3) * 1.8 + 32:>4} °F"
                     else:
                         tmp = f"{m3 or '---':>4} {'°F' if fa_unit else '°C'}"
                     CONSOLE.info(
@@ -1300,7 +1300,7 @@ class AnkerSolixApiMonitor:
                     if m1 or m2:
                         m3 = cm and mqtt.get(f"exp_{i}_temperature", "")
                         if m3 and mqtt.get("temp_unit_fahrenheit"):
-                            tmp = f"{float(m3) * 9 / 5 + 32:>4} °F"
+                            tmp = f"{float(m3) * 1.8 + 32:>4} °F"
                         else:
                             tmp = f"{m3 or '---':>4} {'°F' if fa_unit else '°C'}"
                         CONSOLE.info(
@@ -2323,7 +2323,7 @@ class AnkerSolixApiMonitor:
                     m2 = cm and str(mqtt.get("temperature", ""))
                     batstr = "Main B." if "main_battery_soc" in mqtt else "Battery"
                     if m2 and fa_unit:
-                        m2 = f"{float(m2) * 9 / 5 + 32:>4} °F"
+                        m2 = f"{float(m2) * 1.8 + 32:>4} °F"
                     else:
                         m2 = f"{m2 or '---':>4} {'°F' if fa_unit else '°C'}"
                     if m3 := cm and mqtt.get("battery_soh", ""):
@@ -2337,7 +2337,7 @@ class AnkerSolixApiMonitor:
                         soc = f"{m1 or '---':>4} %"
                         m3 = cm and mqtt.get(f"exp_{i}_temperature", "")
                         if m3 and fa_unit:
-                            m3 = f"{float(m3) * 9 / 5 + 32:>4} °F"
+                            m3 = f"{float(m3) * 1.8 + 32:>4} °F"
                         else:
                             m3 = f"{m3 or '---':>4} {'°F' if fa_unit else '°C'}"
                         if m2 := cm and mqtt.get(f"exp_{i}_soh", ""):
@@ -2670,7 +2670,7 @@ class AnkerSolixApiMonitor:
                 m2 = cm and str(mqtt.get("charger_mode", ""))
                 if (m3 and devtype == SolixDeviceType.CHARGER.value) or str(m1) or m2:
                     if m3 and fa_unit:
-                        m3 = f"{float(m3) * 9 / 5 + 32:>4} °F"
+                        m3 = f"{float(m3) * 1.8 + 32:>4} °F"
                     else:
                         m3 = f"{m3 or '---':>4} {'°F' if fa_unit else '°C'}"
                     CONSOLE.info(
@@ -2750,7 +2750,7 @@ class AnkerSolixApiMonitor:
                     m3 = cm and mqtt.get("device_1_pn", "")
                     m4 = cm and mqtt.get("device_1_temperature", "")
                     if m4 and mqtt.get("temp_unit_fahrenheit"):
-                        m4 = f"{float(m4) * 9 / 5 + 32:>4} °F"
+                        m4 = f"{float(m4) * 1.8 + 32:>4} °F"
                     else:
                         m4 = f"{m4 or '---':>4} {'°F' if fa_unit else '°C'}"
                     CONSOLE.info(

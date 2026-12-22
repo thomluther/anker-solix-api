@@ -262,6 +262,28 @@ class SolixMqttCommands:
         return asdict(self)
 
 
+# Following map defines product specific options and limits that can be used for model specific deviations from the generic device
+# Only confirmed deviations/definitions for default control parameter should be listed, based on device PN, product code and control field name
+PRODUCT_OPTIONS: Final[dict] = {
+    "A1790": {
+        "744": {  # sku A1790111
+            "set_ac_input_limit": {VALUE_MIN: 100, VALUE_MAX: 1800}
+        },
+        "746": {},  # sku A1790511
+        "BH3": {  # sku A1790111-5
+            "set_ac_input_limit": {VALUE_MIN: 100, VALUE_MAX: 1800}
+        },
+        "6RT": {},  # sku A1790211
+        "6S6": {  # sku A1790311
+            "set_ac_input_limit": {VALUE_MIN: 200, VALUE_MAX: 2990}
+        },
+        "73U": {  # sku A1790C11
+            "set_ac_input_limit": {VALUE_MIN: 200, VALUE_MAX: 2990}
+        },
+    }
+}
+
+
 # SOLIX MQTT COMMAND MAP descriptions:
 # Each command typically uses a certain message type (2 bytes). Same command may be used by various devices
 # Each command message field must be described with a name and the type. If the field does not use a type, it can be omitted
@@ -823,7 +845,7 @@ CMD_SOC_LIMITS = CMD_COMMON | {
                 VALUE_MAX: 20,
                 VALUE_STEP: 1,
             },
-        }
+        },
     },
 }
 
