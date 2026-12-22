@@ -2627,7 +2627,8 @@ _A1790_0500 = {
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "83": {
-                NAME: "temperature", SIGNED: True,
+                NAME: "temperature",
+                SIGNED: True,
                 TYPE: DeviceHexDataTypes.ui.value,
             },
         }
@@ -4949,6 +4950,18 @@ _AS220_0421 = {
             },
         }
     },
+    "a8": {
+        BYTES: {
+            "00": {
+                NAME: "pv_1_status",  # PV: Inactive (0), Active (1)
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "01": {
+                NAME: "pv_1_power",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+        }
+    },
     "aa": {
         BYTES: {
             "00": {
@@ -5374,27 +5387,25 @@ _AS510_0421 = {
         }
     },
     "a8": {
-        # Low-voltage PV input; live unit: disconnected (0 W).
         BYTES: {
             "00": {
-                NAME: "dc_input_plug_status",  # 0: Disconnected, 1: connected
+                NAME: "pv_1_status",  # Low Voltage PV: Inactive (0), Active (1)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "dc_input_power",
+                NAME: "pv_1_power",
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
     },
     "a9": {
-        # High-voltage PV input; live unit: connected at 77 W.
         BYTES: {
             "00": {
-                NAME: "dc_input_plug_status_high_voltage",
+                NAME: "pv_2_status",  # High Voltage PV: Inactive (0), Active (1)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "dc_input_power_high_voltage",
+                NAME: "pv_2_power",
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -5540,9 +5551,7 @@ _AS510_0421 = {
 }
 
 _AS510_0502 = {
-    # S5000 state info. c0/c1 contain [TOTAL][AC][DC] records:
-    # [power:2 LE W][300 s window energy:2 LE 0.1 Wh][pad:2].
-    # a6/b2 contain cumulative all-time input/output energy (0.1 Wh raw units).
+    # S5000 state info with energies
     TOPIC: "state_info",
     "a2": {
         BYTES: {
@@ -5604,25 +5613,69 @@ _AS510_0502 = {
         }
     },
     "c0": {
-        # Input records: [total][AC][DC], each [power W][300 s window energy 0.1 Wh][pad].
+        # Window Input records: [total][AC][DC], each 6 byptes [avg power W][300 s window energy 0.1 Wh][pad]
         BYTES: {
-            "00": {NAME: "total_input_power", TYPE: DeviceHexDataTypes.sile.value},
-            "02": {NAME: "total_input_window_energy", TYPE: DeviceHexDataTypes.sile.value},
-            "06": {NAME: "ac_input_power", TYPE: DeviceHexDataTypes.sile.value},
-            "08": {NAME: "ac_input_energy", TYPE: DeviceHexDataTypes.sile.value},  # consumed during this 300 s window, not cumulative
-            "12": {NAME: "dc_input_power_window", TYPE: DeviceHexDataTypes.sile.value},
-            "14": {NAME: "dc_input_window_energy", TYPE: DeviceHexDataTypes.sile.value},  # consumed during this 300 s window, not cumulative
+            "00": {
+                NAME: "input_power_total_window",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "02": {
+                NAME: "input_energy_window",
+                TYPE: DeviceHexDataTypes.sile.value,
+                SIGNED: False,
+                FACTOR: 0.0001,
+            },
+            "06": {NAME: "ac_input_power_window", TYPE: DeviceHexDataTypes.sile.value},
+            "08": {
+                NAME: "ac_input_energy_window",
+                TYPE: DeviceHexDataTypes.sile.value,
+                SIGNED: False,
+                FACTOR: 0.0001,
+            },
+            "12": {
+                NAME: "dc_input_power_window",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "14": {
+                NAME: "dc_input_energy_window",
+                SIGNED: False,
+                FACTOR: 0.0001,
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
         }
     },
     "c1": {
-        # Output records: [total][AC][DC], each [power W][300 s window energy 0.1 Wh][pad].
+        # Window Output records: [total][AC][DC], each [avg power W][300 s window energy 0.1 Wh][pad].
         BYTES: {
-            "00": {NAME: "total_output_power", TYPE: DeviceHexDataTypes.sile.value},
-            "02": {NAME: "total_output_window_energy", TYPE: DeviceHexDataTypes.sile.value},
-            "06": {NAME: "ac_output_power", TYPE: DeviceHexDataTypes.sile.value},
-            "08": {NAME: "ac_output_energy", TYPE: DeviceHexDataTypes.sile.value},  # consumed during this 300 s window, not cumulative
-            "12": {NAME: "dc_output_power_window", TYPE: DeviceHexDataTypes.sile.value},
-            "14": {NAME: "dc_output_window_energy", TYPE: DeviceHexDataTypes.sile.value},  # consumed during this 300 s window, not cumulative
+            "00": {
+                NAME: "output_power_total_window",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "02": {
+                NAME: "output_energy_window",
+                TYPE: DeviceHexDataTypes.sile.value,
+                SIGNED: False,
+                FACTOR: 0.0001,
+            },
+            "06": {NAME: "ac_output_power_window", TYPE: DeviceHexDataTypes.sile.value},
+            "08": {
+                NAME: "ac_output_energy_window",
+                TYPE: DeviceHexDataTypes.sile.value,
+                SIGNED: False,
+                FACTOR: 0.0001,
+            },
+            "12": {
+                NAME: "dc_output_power_window",
+                TYPE: DeviceHexDataTypes.sile.value,
+                SIGNED: False,
+                FACTOR: 0.0001,
+            },
+            "14": {
+                NAME: "dc_output_energy_window",
+                TYPE: DeviceHexDataTypes.sile.value,
+                SIGNED: False,
+                FACTOR: 0.0001,
+            },
         }
     },
     "fd": {NAME: "local_timestamp"},
