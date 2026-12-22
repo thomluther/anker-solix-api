@@ -5436,18 +5436,48 @@ _AS510_0421 = {
         }
     },
     "d9": {
-        # Usage mode block? Different than AS220
-        # TOU plans and the backup plan are written through the cloud
-        # Api (power_service/v2/ems/set_ems_mode), never published from here.
+        # Backup/TOU block by ABSOLUTE byte position (not variable as with AS220 TOU slots count)
+        # TOU plan managed through the cloud and not present in d9
         BYTES: {
             "00": {
-                NAME: "usage_mode?",  # 0x0c USB mode, 0x05 with an active TOU plan
+                NAME: "previous_usage_mode",  # 0x0c idle, 0x05 with an active TOU plan, does not reflect overlay mode like 0x04 for backup?
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "previous_usage_mode?",
+                NAME: "usage_mode",  # 0x0c idle, 0x05/0x04 with an active plan, should corresppond the Api usage mode in ems status
                 TYPE: DeviceHexDataTypes.ui.value,
             },
+            "06": {
+                NAME: "backup_status",  # 0: inactive, 1: planned charge, 2: storm guard charge
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "07": {
+                NAME: "backup_start_timestamp",  # Planned backup window start
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+            },
+            "11": {
+                NAME: "backup_end_timestamp",
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+            },
+            "15": {
+                NAME: "active_backup_start_timestamp",  # 0 when none is running, otherwise mirrors fields 07
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+            },
+            "19": {
+                NAME: "active_backup_end_timestamp",  # 0 when none is running, otherwise mirrors fields 11
+                TYPE: DeviceHexDataTypes.var.value,
+                SIGNED: False,
+            },
+            "23": {
+                # Estimated backup runtime in minutes; 0xffff without active backup, independend of backup end time?
+                NAME: "active_backup_remaining_minutes",
+                TYPE: DeviceHexDataTypes.sile.value,
+                SIGNED: False,
+            },
+            # Bytes 25-30 and the 0xff runs from byte 31: unmapped (no identifying behavior yet).
         }
     },
     "dc": {
