@@ -736,8 +736,11 @@ class AnkerSolixBaseApi:
                             ".", "", 1
                         ).isdigit():
                             device_mqtt[key] = f"{float(value):.0f}"
+                            # remove max soc if 0 since that may indicate the setting is not supported yet by FW
+                            if key == "max_soc" and float(value) == 0:
+                                device_mqtt.pop(key, None)
                             # trigger device capacity calculation with SOC updates
-                            if key in ["battery_soc", "main_battery_soc"]:
+                            elif key in ["battery_soc", "main_battery_soc"]:
                                 calc_capacity = True
                             # For alternator charger, invert output power depending on mode
                             elif key == "output_power" and check_values.get(

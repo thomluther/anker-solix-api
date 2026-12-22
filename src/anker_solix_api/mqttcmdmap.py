@@ -828,22 +828,18 @@ CMD_SOC_LIMITS = CMD_COMMON | {
         TYPE: DeviceHexDataTypes.sile.value,
         BYTES: {
             "00": {
-                NAME: "set_max_soc",  # max_soc: 80-100 %
+                NAME: "set_max_soc",  # max_soc: 80, 85, 90, 95, 100 %
                 TYPE: DeviceHexDataTypes.ui.value,
                 STATE_NAME: "max_soc",
+                VALUE_OPTIONS: [80, 85, 90, 95, 100],
                 VALUE_STATE: "max_soc",
-                VALUE_MIN: 80,
-                VALUE_MAX: 100,
-                VALUE_STEP: 1,
             },
             "01": {
-                NAME: "set_min_soc",  # min_soc: 0-20 %
+                NAME: "set_min_soc",  # min_soc: 1, 5, 10, 15, 20 %
                 TYPE: DeviceHexDataTypes.ui.value,
                 STATE_NAME: "power_cutoff",
+                VALUE_OPTIONS: [1, 5, 10, 15, 20],
                 VALUE_STATE: "power_cutoff",
-                VALUE_MIN: 0,
-                VALUE_MAX: 20,
-                VALUE_STEP: 1,
             },
         },
     },
