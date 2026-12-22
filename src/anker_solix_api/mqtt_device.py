@@ -25,6 +25,7 @@ from .mqttcmdmap import (
     MASK_STATE,
     MASK_VALUE,
     NAME,
+    PRODUCT_OPTIONS,
     STATE_CONVERTER,
     STATE_NAME,
     TYPE,
@@ -105,6 +106,7 @@ class SolixMqttDevice:
                 "trigger_timeout_sec": {"value_min": 60,"value_max": 600}}}
         """
         self._map = SOLIXMQTTMAP.get(self.pn) or {}
+        device_code = self.device.get("device_code", "")
         for cmd, pns in self.features.items():
             if not pns or self.pn in pns:
                 # get defined message type for command
@@ -128,7 +130,7 @@ class SolixMqttDevice:
                 if msg:
                     try:
                         control = {"msg_type": msg}
-                        # traverse all fields, use field descriptive name as parameter name and field byte as
+                        # traverse all fields, use field descriptive name as parameter name
                         parameters = {}
                         required_options = []
                         required_number = None
@@ -184,6 +186,12 @@ class SolixMqttDevice:
                                             name := item.get(NAME)
                                             or (key if jsoncmd else "")
                                         ) and descriptors:
+                                            # overlay product specific descriptor key
+                                            descriptors.update(
+                                                PRODUCT_OPTIONS.get(self.pn, {})
+                                                .get(device_code, {})
+                                                .get(name, {})
+                                            )
                                             # check if validator can be initialized, will throw ValueError or TypeError
                                             if (
                                                 VALUE_STATE not in descriptors

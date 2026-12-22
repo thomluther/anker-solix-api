@@ -509,7 +509,7 @@ _A1753_0405 = {
             },
         }
     },
-    "fd": {NAME: "exp_1_type"},  # Expansion battery type identifier
+    "fd": {NAME: "battery_type"},  # Battery type identifier
     "fe": {NAME: "msg_timestamp"},  # Message timestamp
 }
 
@@ -592,7 +592,7 @@ _A1761_0405 = {
             },
         }
     },
-    "fd": {NAME: "exp_1_type"},  # Expansion battery type identifier
+    "fd": {NAME: "battery_type"},  # Battery type identifier
     "fe": {NAME: "msg_timestamp"},  # Message timestamp
 }
 
@@ -1769,7 +1769,7 @@ _A1780_0405 = {
             },
         }
     },
-    "fd": {NAME: "exp_1_type"},  # Expansion battery type identifier
+    "fd": {NAME: "battery_type"},  # Battery type identifier
     "fe": {NAME: "msg_timestamp"},  # Message timestamp
 }
 
@@ -2371,9 +2371,9 @@ _A1790_0405 = {
     "ae": {NAME: "photovoltaic_power"},  # Total solar input
     "af": {NAME: "pv_1_power"},
     "b0": {NAME: "pv_2_power"},
-    "b1": {NAME: "bat_charge_power"},  # Total charging (AC + Solar)
+    "b1": {NAME: "input_power_total"},  # Combined AC DC input power
     "b2": {NAME: "output_power_total"},  # Combined AC DC output power
-    "b4": {NAME: "bat_discharge_power"},
+    "b4": {NAME: "battery_soc_ah"},  # Battery SOC (Ah)
     "b5": {NAME: "sw_version"},  # Main firmware version
     "ba": {NAME: "sw_expansion"},  # Expansion firmware version
     "bb": {NAME: "sw_controller"},
@@ -2407,7 +2407,7 @@ _A1790_0405 = {
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "power_cutoff", # min soc
+                NAME: "min_soc",  # min soc
                 TYPE: DeviceHexDataTypes.ui.value,
             },
         }
@@ -2494,7 +2494,7 @@ _A1790_0405 = {
     "f7": {
         NAME: "port_memory_switch"
     },  # Port Memory switch: Disabled (0) or Enabled (1)
-    "fd": {NAME: "exp_1_type"},  # Expansion battery type identifier
+    "fd": {NAME: "battery_type"},  # Battery type identifier
     "fe": {NAME: "msg_timestamp"},
 }
 
@@ -2591,6 +2591,47 @@ _A1790_0410 = {
     "a5": {NAME: "device_pn"},
     "a6": {NAME: "device_1_pn"},
     "fe": {NAME: "msg_timestamp"},
+}
+
+_A1790_0500 = {
+    # F3800 state_info
+    TOPIC: "state_info",
+    "a2": {
+        BYTES: {
+            "60": {
+                NAME: "photovoltaic_power",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "62": {
+                NAME: "ac_input_power?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "64": {
+                NAME: "input_power_total",  # AC + DC input
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "66": {
+                NAME: "dc_output_power?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "68": {
+                NAME: "ac_output_power?",
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "72": {
+                NAME: "output_power_total?",  # AC + DC output
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "76": {
+                NAME: "battery_soc",  # Total SOC of main + Exp batteries
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "83": {
+                NAME: "temperature", SIGNED: True,
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+        }
+    },
 }
 
 _A1790_0804 = {
@@ -8112,6 +8153,8 @@ SOLIXMQTTMAP: Final[dict] = {
         "040a": _A1790_040a,
         # Interval: ??
         "0410": _A1790_0410,
+        # Interval: 10 min
+        "0500": _A1790_0500,
         # Interval: ??
         "0804": _A1790_0804,
         # Interval: Irregular, triggered on app actions, no fixed interval
@@ -8156,6 +8199,8 @@ SOLIXMQTTMAP: Final[dict] = {
         "040a": _A1790_040a,
         # Interval: ??
         "0410": _A1790_0410,
+        # Interval: 10 min
+        "0500": _A1790_0500,
         # Interval: ??
         "0804": _A1790_0804,
         # Interval: Irregular, triggered on app actions, no fixed interval
