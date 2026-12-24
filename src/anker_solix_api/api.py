@@ -563,131 +563,137 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                                 ),
                             }
                         )
-                    elif (
-                        key == "charging_status"
-                        and device.get("type") == SolixDeviceType.SOLARBANK_PPS.value
-                    ):
-                        # handle Solarbank PPS charging status
+                    elif key == "charging_status" and str(value):
                         device[key] = str(value)
-                        description = get_enum_name(
-                            SolarbankPpsStatus,
-                            str(value),
-                            SolarbankPpsStatus.unknown.name,
-                        )
-                        device["charging_status_desc"] = description
-                    elif key == "charging_status":
-                        device[key] = str(value)
-                        # decode the charging status into a description
-                        description = get_enum_name(
-                            SolarbankStatus, str(value), SolarbankStatus.unknown.name
-                        )
-                        # check if battery has bypass during charge (if output during charge)
-                        # This key can be passed separately, make sure the other values are looked up in provided data first, then in device details
-                        # NOTE: charging power may be updated after initial device details update
-                        # NOTE: SB1: If status is 3=charging and larger than preset but nothing goes out, the charge priority is active (e.g. 0 Watt switch)
-                        # NOTE: SB2: Preset must be replaced by house demand for SB2 when running auto usage mode
-                        preset = devData.get("set_load_power") or device.get(
-                            "set_output_power"
-                        )
-                        out = devData.get("output_power") or device.get("output_power")
-                        solar = devData.get("photovoltaic_power") or device.get(
-                            "input_power"
-                        )
-                        generation = int(device.get("generation", 0))
-                        charge = devData.get("charging_power") or device.get(
-                            "charging_power"
-                        )
-                        homeload = devData.get("to_home_load") or device.get(
-                            "to_home_load"
-                        )
-                        demand = devData.get("home_load_power") or 0
-                        ac_input = (
-                            devData.get("grid_to_battery_power")
-                            or device.get("grid_to_battery_power")
-                            or 0
-                        )
-                        soc = (
-                            devData.get("battery_power")
-                            or device.get("battery_soc")
-                            or 0
-                        )
-                        # use house demand for preset if in auto mode
-                        if generation >= 2 and (
-                            (
-                                device.get("preset_usage_mode")
-                                or devData.get("scene_mode")
-                                or SolixDefaults.USAGE_MODE
+                        if (dev_type := device.get("type")) in [
+                            SolixDeviceType.SOLARBANK_PPS.value,
+                            SolixDeviceType.HOME_BACKUP.value,
+                        ]:
+                            # handle Solarbank PPS charging status
+                            description = get_enum_name(
+                                SolarbankPpsStatus,
+                                str(value),
+                                SolarbankPpsStatus.unknown.name,
                             )
-                            in [
-                                SolarbankUsageMode.smartmeter.value,
-                                SolarbankUsageMode.smartplugs.value,
-                                SolarbankUsageMode.use_time.value,
-                                SolarbankUsageMode.time_slot.value,
-                                SolarbankUsageMode.smart.value,
-                            ]
-                        ):
-                            preset = demand
-                        if (
-                            description == SolarbankStatus.charge.name
-                            and preset is not None
-                            and out is not None
-                            and solar is not None
-                        ):
-                            with contextlib.suppress(ValueError):
-                                if (
-                                    int(out) == 0
-                                    and int(solar) > int(preset)
-                                    and int(charge) > 0
-                                    # and generation < 2
-                                ):
-                                    # Charge and 0 W output while solar larger than preset must be active charge priority
-                                    description = SolarbankStatus.charge_priority.name
-                                elif int(out) > 0:
-                                    # Charge with output must be bypass charging
-                                    description = SolarbankStatus.charge_bypass.name
-                        elif (
-                            description == SolarbankStatus.detection.name
-                            and generation >= 2
-                            and charge is not None
-                            and homeload is not None
-                            and preset is not None
-                        ):
-                            # Solarbank models with hybrid inverter no longer use charge status, translate detection into proper description
-                            with contextlib.suppress(ValueError):
-                                if int(charge) > 0:
-                                    # charge modes
-                                    description = (
-                                        SolarbankStatus.charge_bypass.name
-                                        if int(out) > 0
-                                        else SolarbankStatus.charge_ac.name
-                                        if int(ac_input) > 0 or int(solar) == 0
-                                        # Charge > 0 and home load < demand must be enforced charging (if home load value reliable)
-                                        else SolarbankStatus.protection_charge.name
-                                        if int(homeload) < int(preset)
-                                        else SolarbankStatus.charge.name
-                                    )
-                                elif int(charge) < 0:
-                                    # discharge modes
-                                    description = (
-                                        SolarbankStatus.bypass_discharge.name
-                                        if int(solar) > 0
-                                        else SolarbankStatus.discharge.name
-                                    )
-                                elif int(soc) == 100:
-                                    # other modes
-                                    description = SolarbankStatus.fully_charged.name
-                                elif int(solar) > 0:
-                                    description = SolarbankStatus.bypass.name
-                        elif (
-                            description == SolarbankStatus.bypass.name
-                            and generation >= 2
-                            and charge is not None
-                        ):
-                            with contextlib.suppress(ValueError):
-                                # New SB2 Mode for Bypass and discharge
-                                if int(charge) < 0:
-                                    description = SolarbankStatus.bypass_discharge.name
-
+                        else:
+                            # Assuming Solarbank 1-3 system, decode the charging status into a description
+                            description = get_enum_name(
+                                SolarbankStatus,
+                                str(value),
+                                SolarbankStatus.unknown.name,
+                            )
+                            # check if battery has bypass during charge (if output during charge)
+                            # This key can be passed separately, make sure the other values are looked up in provided data first, then in device details
+                            # NOTE: charging power may be updated after initial device details update
+                            # NOTE: SB1: If status is 3=charging and larger than preset but nothing goes out, the charge priority is active (e.g. 0 Watt switch)
+                            # NOTE: SB2: Preset must be replaced by house demand for SB2 when running auto usage mode
+                            preset = devData.get("set_load_power") or device.get(
+                                "set_output_power"
+                            )
+                            out = devData.get("output_power") or device.get(
+                                "output_power"
+                            )
+                            solar = devData.get("photovoltaic_power") or device.get(
+                                "input_power"
+                            )
+                            generation = int(device.get("generation", 0))
+                            charge = devData.get("charging_power") or device.get(
+                                "charging_power"
+                            )
+                            homeload = devData.get("to_home_load") or device.get(
+                                "to_home_load"
+                            )
+                            demand = devData.get("home_load_power") or 0
+                            ac_input = (
+                                devData.get("grid_to_battery_power")
+                                or device.get("grid_to_battery_power")
+                                or 0
+                            )
+                            soc = (
+                                devData.get("battery_power")
+                                or device.get("battery_soc")
+                                or 0
+                            )
+                            # use house demand for preset if in auto mode
+                            if generation >= 2 and (
+                                (
+                                    device.get("preset_usage_mode")
+                                    or devData.get("scene_mode")
+                                    or SolixDefaults.USAGE_MODE
+                                )
+                                in [
+                                    SolarbankUsageMode.smartmeter.value,
+                                    SolarbankUsageMode.smartplugs.value,
+                                    SolarbankUsageMode.use_time.value,
+                                    SolarbankUsageMode.time_slot.value,
+                                    SolarbankUsageMode.smart.value,
+                                ]
+                            ):
+                                preset = demand
+                            if (
+                                description == SolarbankStatus.charge.name
+                                and preset is not None
+                                and out is not None
+                                and solar is not None
+                            ):
+                                with contextlib.suppress(ValueError):
+                                    if (
+                                        int(out) == 0
+                                        and int(solar) > int(preset)
+                                        and int(charge) > 0
+                                        # and generation < 2
+                                    ):
+                                        # Charge and 0 W output while solar larger than preset must be active charge priority
+                                        description = (
+                                            SolarbankStatus.charge_priority.name
+                                        )
+                                    elif int(out) > 0:
+                                        # Charge with output must be bypass charging
+                                        description = SolarbankStatus.charge_bypass.name
+                            elif (
+                                description == SolarbankStatus.detection.name
+                                and generation >= 2
+                                and charge is not None
+                                and homeload is not None
+                                and preset is not None
+                            ):
+                                # Solarbank models with hybrid inverter no longer use charge status, translate detection into proper description
+                                with contextlib.suppress(ValueError):
+                                    if int(charge) > 0:
+                                        # charge modes
+                                        description = (
+                                            SolarbankStatus.charge_bypass.name
+                                            if int(out) > 0
+                                            else SolarbankStatus.charge_ac.name
+                                            if int(ac_input) > 0 or int(solar) == 0
+                                            # Charge > 0 and home load < demand must be enforced charging (if home load value reliable)
+                                            else SolarbankStatus.protection_charge.name
+                                            if int(homeload) < int(preset)
+                                            else SolarbankStatus.charge.name
+                                        )
+                                    elif int(charge) < 0:
+                                        # discharge modes
+                                        description = (
+                                            SolarbankStatus.bypass_discharge.name
+                                            if int(solar) > 0
+                                            else SolarbankStatus.discharge.name
+                                        )
+                                    elif int(soc) == 100:
+                                        # other modes
+                                        description = SolarbankStatus.fully_charged.name
+                                    elif int(solar) > 0:
+                                        description = SolarbankStatus.bypass.name
+                            elif (
+                                description == SolarbankStatus.bypass.name
+                                and generation >= 2
+                                and charge is not None
+                            ):
+                                with contextlib.suppress(ValueError):
+                                    # New SB2 Mode for Bypass and discharge
+                                    if int(charge) < 0:
+                                        description = (
+                                            SolarbankStatus.bypass_discharge.name
+                                        )
                         device["charging_status_desc"] = description
                     elif (
                         # items with int value
@@ -1696,7 +1702,7 @@ class AnkerSolixApi(AnkerSolixBaseApi):
             if site.get("power_site_type", 0) >= 15:
                 # TODO: Add price options once they are clear for newer systems
                 schedule = next(
-                    self.get_ems_mode_site_devices(site_id=siteId).values(), {}
+                    iter(self.get_ems_mode_site_devices(site_id=siteId).values()), {}
                 ).get("ems_schedule", {})
                 if schedule.get("use_time"):
                     options.add(SolixPriceTypes.USE_TIME.value)
@@ -1978,7 +1984,6 @@ class AnkerSolixApi(AnkerSolixBaseApi):
         The socReserve must be in the soc list reported by the station settings. The specified site must support station settings and have admin permission.
         """
         # verify parameters
-        station_settings = {}
         if not isinstance(siteId, str):
             siteId = (self.devices.get(deviceSn or "") or {}).get("site_id") or ""
         if not (
@@ -2091,6 +2096,124 @@ class AnkerSolixApi(AnkerSolixBaseApi):
             deviceSn=deviceSn,
             paramData=data,
             paramType=SolixParmType.SOLARBANK_STATION.value,
+            toFile=toFile,
+        )
+
+    async def set_soc_parm(
+        self,
+        siteId: str | None = None,
+        deviceSn: str | None = None,
+        socMin: int | None = None,
+        socMax: int | None = None,
+        socBackup: int | None = None,
+        socSwitch: bool | None = None,
+        socCalibration: bool | None = None,
+        toFile: bool = False,
+    ) -> bool | dict:
+        r"""Set various SOC related parameters for newer system types.
+
+        Example input json:
+        {'siteId': 'efaca6b5-f4a0-e82e-3b2e-6b9cf90ded8c', "param_data": "{\"backup_reserve\":10,\"charge_upper_limit\":100,
+            \"backup_reserve_switch\":0,\"discharge_lower_limit\":10,\"soc_calibration_enable\":1}\"}
+        The specified site must support the SOC parm type settings and have admin permission.
+        """
+        # verify parameters
+        if not isinstance(siteId, str):
+            siteId = (self.devices.get(deviceSn or "") or {}).get("site_id") or ""
+        if not (
+            isinstance(siteId, str)
+            and (site := self.sites.get(siteId) or {})
+            and site.get("site_admin")
+        ):
+            return False
+        # get existing settings from details, station not supported if no settings in site details
+        station_settings = (
+            (site.get("site_details") or {}).get("station_settings")
+            or (
+                await self.get_device_parm(
+                    siteId=siteId,
+                    paramType=SolixParmType.SOLARBANK_SOC.value,
+                    deviceSn=deviceSn,
+                    fromFile=toFile,
+                )
+            ).get("param_data")
+            or {}
+        )
+        data = {}
+        if any(
+            x is not None
+            for x in [socMin, socMax, socBackup, socSwitch, socCalibration]
+        ):
+            socMin = (
+                round(min(20, max(1, socMin)))
+                if isinstance(socMin, float | int)
+                else (station_settings.get("discharge_lower_limit") or 10)
+            )
+            socMax = (
+                round(min(100, max(80, socMax)))
+                if isinstance(socMax, float | int)
+                else (station_settings.get("charge_upper_limit") or 100)
+            )
+            if "discharge_lower_limit" in station_settings:
+                data["discharge_lower_limit"] = socMin
+            if "charge_upper_limit" in station_settings:
+                data["charge_upper_limit"] = socMax if socMax > socMin else 100
+
+            # existing 0 backup soc may indicate backup not supported
+            backup_supported = bool(station_settings.get("backup_reserve"))
+            socBackup = (
+                round(min(100, max(0, socBackup)))
+                if isinstance(socBackup, float | int) and backup_supported
+                else None
+            )
+            socSwitch = (
+                socSwitch if isinstance(socSwitch, bool) and backup_supported else None
+            )
+            if "backup_reserve_switch" in station_settings:
+                data["backup_reserve_switch"] = int(
+                    socSwitch
+                    if isinstance(socSwitch, bool)
+                    else bool(station_settings.get("backup_reserve_switch"))
+                )
+            socCalibration = (
+                socCalibration if isinstance(socCalibration, bool) else None
+            )
+            if "soc_calibration_enable" in station_settings:
+                data["soc_calibration_enable"] = int(
+                    socCalibration
+                    if isinstance(socCalibration, bool)
+                    else bool(station_settings.get("soc_calibration_enable"))
+                )
+            # check and adjust new or existing backup value
+            backup = round(
+                min(
+                    float(data.get("charge_upper_limit") or 1) - 1,
+                    max(
+                        float(data.get("discharge_lower_limit") or -1) + 1,
+                        socBackup or station_settings.get("backup_reserve") or 0,
+                    ),
+                )
+            )
+            if "backup_reserve" in station_settings:
+                if socSwitch is not False and (
+                    station_settings.get("backup_reserve_switch") or socBackup
+                ):
+                    # backup soc is or should be enabled
+                    data["backup_reserve"] = backup or 50
+                    data["backup_reserve_switch"] = 1
+                else:
+                    # backup soc is or was disabled, reset to 50 if it has a value
+                    data["backup_reserve"] = (
+                        50 if station_settings.get("backup_reserve") else 0
+                    )
+        if not (data or station_settings):
+            return False
+        # Make the Api call and return result
+        return await self.set_device_parm(
+            siteId=siteId,
+            deviceSn=deviceSn,
+            paramData=data,
+            paramType=SolixParmType.SOLARBANK_SOC.value,
             toFile=toFile,
         )
 

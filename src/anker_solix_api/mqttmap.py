@@ -3543,12 +3543,12 @@ _AX170_0405 = (
         "e2": {
             BYTES: {
                 "20": {
-                    NAME: "must_have_remaining_minutes",  # remaining minutes for high priority circuits
+                    NAME: "prio_1_remaining_minutes",  # remaining minutes for high priority circuits
                     TYPE: DeviceHexDataTypes.sile.value,
                     SIGNED: False,
                 },
                 "22": {
-                    NAME: "nice_to_have_remaining_minutes",  # remaining minutes for low priority circuits
+                    NAME: "prio_2_remaining_minutes",  # remaining minutes for low priority circuits
                     TYPE: DeviceHexDataTypes.sile.value,
                     SIGNED: False,
                 },

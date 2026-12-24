@@ -1148,14 +1148,14 @@ class AnkerSolixApiMonitor:
                             )
                     else:
                         break
-                m1 = cm and str(mqtt.get("must_have_remaining_minutes", ""))
-                m2 = cm and str(mqtt.get("nice_to_have_remaining_minutes", ""))
+                m1 = cm and str(mqtt.get("prio_1_remaining_minutes", ""))
+                m2 = cm and str(mqtt.get("prio_2_remaining_minutes", ""))
                 m1 = timedelta(minutes=int(m1)) if m1.isdigit() else ""
                 m2 = timedelta(minutes=int(m2)) if m2.isdigit() else ""
                 if m1 or m2:
                     CONSOLE.info(
-                        f"{'MH Remain':<{col1}}: {str(m1) and (c or cm)}{str(m1) or '--:--:--':<{col2}}{co} "
-                        f"{'NTH Remain':<{col3}}: {str(m2) and (c or cm)}{str(m2) or '--:--:--'}{co}"
+                        f"{'Pr. 1 Remain':<{col1}}: {str(m1) and (c or cm)}{str(m1) or '--:--:--':<{col2}}{co} "
+                        f"{'Pr. 2 Remain':<{col3}}: {str(m2) and (c or cm)}{str(m2) or '--:--:--'}{co}"
                     )
                 m1 = (cm and str(mqtt.get("low_backup_soc", ""))) or dev.get(
                     "branch_conf_soc", ""

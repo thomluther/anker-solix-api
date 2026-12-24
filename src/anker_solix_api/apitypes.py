@@ -1714,7 +1714,7 @@ class SolarbankDeviceMetrics:
         "discharge_lower_limit",
         "backup_reserve",
         "backup_reserve_switch",
-        "bat_temperature",
+        # "bat_temperature", # Does not include battery
     }
     # SOLIX Solarbank Power Dock centralized controls
     AE100: ClassVar[set[str]] = {

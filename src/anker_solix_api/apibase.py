@@ -2135,7 +2135,7 @@ class AnkerSolixBaseApi:
             )
         else:
             resp = await self.apisession.request(
-                "post", API_ENDPOINTS["get_product_accessories"]
+                "get", API_ENDPOINTS["get_product_accessories"]
             )
         return resp.get("data") or []
 
@@ -3380,11 +3380,15 @@ class AnkerSolixBaseApi:
             and (ignoreAdmin or site.get("site_admin"))
         ):
             # get first solarbank of site that supports usage modes
-            device = next(self.get_ems_mode_site_devices(site_id=siteId).values(), {})
+            device = next(
+                iter(self.get_ems_mode_site_devices(site_id=siteId).values()), {}
+            )
         if device:
             dev_type = device.get("type")
-            # manual mode is always possible
-            options.add(SolixEmsUsageMode.custom.name)
+            schedule = device.get("ems_schedule") or {}
+            # manual mode is always possible if plan in schedule
+            if schedule.get("custom_rate_plan_info"):
+                options.add(SolixEmsUsageMode.custom.name)
             # PPS UPS mode for stand alone PPS
             if dev_type == SolixDeviceType.PPS.value and not site:
                 options.add(SolixEmsUsageMode.standard_ups.name)
@@ -3401,7 +3405,8 @@ class AnkerSolixBaseApi:
             ):
                 options.add(SolixEmsUsageMode.backup.name)
             # Add TOU mode for devices supporting it
-            options.add(SolixEmsUsageMode.time_of_use.name)
+            if schedule.get("use_time"):
+                options.add(SolixEmsUsageMode.time_of_use.name)
             # Add smart plugs usage mode if smart plugs installed
             if (site.get("smart_plug_info") or {}).get("smartplug_list"):
                 options.add(SolixEmsUsageMode.smart_plugs.name)
@@ -3457,7 +3462,7 @@ class AnkerSolixBaseApi:
             devices = {identifier: self.devices.get(identifier, {})}
         else:
             devices = self.get_ems_mode_site_devices(site_id=identifier)
-        device = next(devices.values(), {})
+        device = next(iter(devices.values()), {})
         # get cached schedule for modifications
         schedule = device.get("ems_schedule") or {}
         # added required payload options depending on selected mode
