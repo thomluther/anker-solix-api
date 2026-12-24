@@ -2598,38 +2598,93 @@ _A1790_0500 = {
     TOPIC: "state_info",
     "a2": {
         BYTES: {
+            "10": {
+                NAME: "unknown_energy_a2_10?", #
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
+            },
+            "16": {
+                NAME: "unknown_energy_a2_16?", #
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
+            },
+            "22": {
+                NAME: "unknown_energy_a2_22?", #
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
+            },
+            "26": {
+                NAME: "unknown_energy_a2_26?", #
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
+            },
+            "30": {
+                NAME: "unknown_energy_a2_30?", #
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
+            },
+            "34": {
+                NAME: "unknown_energy_a2_34?", #
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
+            },
+            "38": {
+                NAME: "unknown_energy_a2_38?", #
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
+            },
             "60": {
-                NAME: "photovoltaic_power",
+                NAME: "unknown_power_a2_60?", # needs confirmation with solar input
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "62": {
-                NAME: "ac_input_power?",
+                NAME: "unknown_power_a2_62?", # always 0, both while charging at about 1500 W and on battery
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "64": {
-                NAME: "input_power_total",  # AC + DC input
+                NAME: "input_power_total",  # AC input (+ DC input to be confirmed)
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "66": {
-                NAME: "dc_output_power?",
+                NAME: "dc_output_power?",  # Always 0 with only AC
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "68": {
-                NAME: "ac_output_power?",
+                NAME: "ac_output_power",
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "72": {
-                NAME: "output_power_total?",  # AC + DC output
+                NAME: "unknown_power_power_a2_72?",  # same as 68 while charging, but 4187 and 4296 at about 2100 W output
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "76": {
                 NAME: "battery_soc",  # Total SOC of main + Exp batteries
                 TYPE: DeviceHexDataTypes.sile.value,
             },
-            "83": {
-                NAME: "temperature",
-                SIGNED: True,
-                TYPE: DeviceHexDataTypes.ui.value,
+            "78": {
+                NAME: "input_energy_total", # Lifetime AC (+ DC?) input energy in Wh
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
+            },
+            "82": {
+                NAME: "output_energy_total", # Lifetime AC (+ DC?) output energy in Wh
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
+            },
+            "102": {
+                NAME: "unknown_energy_a2_102?", #
+                TYPE: DeviceHexDataTypes.var.value,
+                FACTOR: 0.001,
+                SIGNED: False,
             },
         }
     },

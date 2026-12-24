@@ -895,6 +895,8 @@ class AnkerSolixBaseApi:
                                     "charged_energy",
                                     "discharged_energy",
                                     "consumed_energy",
+                                    "input_energy_total",
+                                    "output_energy_total",
                                 ]:
                                     calc_efficiency = True
                         elif (
@@ -1128,7 +1130,7 @@ class AnkerSolixBaseApi:
                     # calculate extra fields if required values were updated
                     if calc_efficiency:
                         pv = device_mqtt.get("pv_yield")
-                        out = device_mqtt.get("output_energy")
+                        out = device_mqtt.get("output_energy") or device_mqtt.get("output_energy_total")
                         charge = device_mqtt.get("charged_energy")
                         if not (discharge := device_mqtt.get("discharged_energy")):
                             # SB2 does not report discharge, but calculates it as Output + Charged - PV
@@ -1163,6 +1165,8 @@ class AnkerSolixBaseApi:
                                 + float(charge)
                                 - float(discharge),
                             )
+                        # check if device reports overall intput energy
+                        dev_in =device_mqtt.get("output_energy_total")
                         if pv and out and float(pv) > 0:
                             # Solarbank 3 seem to reduce the reported PV energy by consumed energy (Heating, Socket), so it must be added to input
                             # Input energy = PV + AC charge + loss
@@ -1173,6 +1177,10 @@ class AnkerSolixBaseApi:
                             )
                             device_mqtt["device_efficiency"] = (
                                 f"{min(100, float(out) / dev_in * 100):.3f}"
+                            )
+                        elif out and dev_in and float(dev_in) > 0:
+                            device_mqtt["device_efficiency"] = (
+                                f"{min(100, float(out) / float(dev_in) * 100):.3f}"
                             )
                         if charge and discharge and float(charge) > 0:
                             # Charge should include PV charge and AC charge if supported by device

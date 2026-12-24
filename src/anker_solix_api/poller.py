@@ -112,7 +112,9 @@ async def poll_sites(  # noqa: C901
             mysite: dict = api.sites.get(myid, {})
             siteInfo: dict = mysite.get("site_info", {})
             siteInfo.update(site)
-            power_site_type = int(siteInfo.get("power_site_type", -1))
+            if (power_site_type := int(siteInfo.get("power_site_type", -1)) > 0):
+                # Copy power_site_type to root to ensure it is available independent of scene type
+                mysite["power_site_type"] = power_site_type
             mysite.update({"type": SolixDeviceType.SYSTEM.value, "site_info": siteInfo})
             if hasattr(SolixSiteType, item := "t_" + str(power_site_type)):
                 mysite["site_type"] = getattr(SolixSiteType, item)
