@@ -1297,6 +1297,7 @@ class SolixDeviceNames:
     SHEMP3: str = "Shelly Pro 3EM"
     SHPPS: str = "Shelly Plus Plug S"
     AE100: str = "Power Dock AE100"
+    A17E1: str = "Anker SOLIX E10"
     ECOIR: str = "EverHome EcoTracker IR"
 
 

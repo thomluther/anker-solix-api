@@ -14,6 +14,7 @@ from .apitypes import (
     SolarbankStatus,
     SolarbankUsageMode,
     SolixDefaults,
+    SolixDeviceNames,
     SolixDeviceType,
     SolixParmType,
     SolixPriceProvider,
@@ -112,7 +113,7 @@ async def poll_sites(  # noqa: C901
             mysite: dict = api.sites.get(myid, {})
             siteInfo: dict = mysite.get("site_info", {})
             siteInfo.update(site)
-            if (power_site_type := int(siteInfo.get("power_site_type", -1)) > 0):
+            if (power_site_type := int(siteInfo.get("power_site_type", -1))) > 0:
                 # Copy power_site_type to root to ensure it is available independent of scene type
                 mysite["power_site_type"] = power_site_type
             mysite.update({"type": SolixDeviceType.SYSTEM.value, "site_info": siteInfo})
@@ -136,6 +137,7 @@ async def poll_sites(  # noqa: C901
                 elif admin:
                     # Used defined codes for required device feature identification if query not allowed or not working
                     api._update_account({"products": PRODUCT_CODES})
+            products = api.account.get("products", {})
             # Add any missing site device to cache
             for dev in [
                 d
@@ -755,8 +757,14 @@ async def poll_sites(  # noqa: C901
                         # modify only a copy of the device dict to prevent changing the scene info dict
                         sb = dict(sb).copy()
                         # work around for device_name which is actually the device_alias in scene info
+                        # E10 member sites do not list device name (alias)
                         if "device_name" in sb:
-                            sb["alias_name"] = sb.pop("device_name")
+                            pn = sb.get("device_pn", "")
+                            sb["alias_name"] = (
+                                sb.pop("device_name")
+                                or products.get(pn, {}).get("name", "")
+                                or getattr(SolixDeviceNames, pn, "")
+                            )
                         # Add branch list to power dock device
                         if sb.get("device_pn") == "AX170":
                             branch_info = mysite.get("branch_info") or {}
@@ -777,6 +785,12 @@ async def poll_sites(  # noqa: C901
                             "current_site_device_models", []
                         ):
                             sb["is_passive"] = True
+                        # add required FW functions, use site functions if none available for power dock
+                        sb["function_switch"] = (
+                            sb.get("function_switch")
+                            or mysite.get("function_switch")
+                            or {}
+                        )
                         if sn := api._update_dev(
                             sb,
                             siteId=myid,

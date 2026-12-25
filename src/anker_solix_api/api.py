@@ -480,11 +480,21 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                                 {},
                             )
                             and (
-                                (device.get("feature_switch") or {})
-                                | (devData.get("feature_switch") or {})
-                            ).get("soc_enable")
+                                (
+                                    (device.get("feature_switch") or {})
+                                    | (devData.get("feature_switch") or {})
+                                ).get("soc_enable")
+                                or "soc_calibration"
+                                in (
+                                    (device.get("function_switch") or {})
+                                    | (devData.get("function_switch") or {})
+                                )
+                            )
                         ):
-                            if key == "backup_reserve_switch":
+                            if key in [
+                                "backup_reserve_switch",
+                                "soc_calibration_enable",
+                            ]:
                                 device[key] = bool(value)
                             else:
                                 device[key] = str(value)
@@ -509,7 +519,7 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                         # convert bms list into mapping for proper merge of MQTT data
                         expansions = device.get("expansions") or {}
                         for idx, bms in enumerate(value, 1):
-                            expansions[bms.get("bms_sn", "")] = bms | {"index": idx}
+                            expansions[str(idx)] = bms | {"index": idx}
                         device["expansions"] = expansions
                     elif key == "branch_list" and value:
                         # convert branch list into mapping for proper merge of MQTT data

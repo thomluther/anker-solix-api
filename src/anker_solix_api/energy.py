@@ -1222,8 +1222,8 @@ async def energy_v2_daily(  # noqa: C901
         SolixDeviceType.SMARTMETER.value,
         SolixDeviceType.COMBINER_BOX.value,
     } and (
-        site.get("grid_info", {}).get("grid_list")
-        or site.get("branch_info", {}).get("branch_list")
+        (site.get("grid_info") or {}).get("grid_list")
+        or (site.get("branch_info") or {}).get("branch_list")
         or functions.get("ct_available")
     ):
         if fromFile:

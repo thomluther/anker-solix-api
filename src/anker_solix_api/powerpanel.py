@@ -516,7 +516,7 @@ class AnkerSolixPowerpanelApi(AnkerSolixBaseApi):
                 mysite: dict = self.sites.get(myid, {})
                 site_info: dict = mysite.get("site_info", {})
                 site_info.update(site)
-                if (power_site_type := int(site_info.get("power_site_type", -1)) > 0):
+                if (power_site_type := int(site_info.get("power_site_type", -1))) > 0:
                     # Copy power_site_type to root to ensure it is available independent of scene type
                     mysite["power_site_type"] = power_site_type
                 if hasattr(

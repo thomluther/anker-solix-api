@@ -2595,8 +2595,8 @@ CMD_CIRCUIT_PRIORITY = CMD_COMMON | {
         NAME: "set_low_backup_soc",
         TYPE: DeviceHexDataTypes.ui.value,
         STATE_NAME: "low_backup_soc",
-        VALUE_MIN: 10,  # Range to be confirmed!
-        VALUE_MAX: 99,
+        VALUE_MIN: 20,
+        VALUE_MAX: 79,
         VALUE_MAX_STATE: "high_backup_soc",
         VALUE_STATE: "low_backup_soc",
     },
@@ -2610,7 +2610,10 @@ CMD_CIRCUIT_PRIORITY = CMD_COMMON | {
         NAME: "set_circuit_priority",
         STATE_CONVERTER: lambda value, state, cache: (
             convert_circuit_setup(
-                value, merge=(cache or {}).get("set_circuit_priority")
+                value,
+                merge=v
+                if isinstance(v := (cache or {}).get("set_circuit_priority"), dict)
+                else (cache or {}).get("circuit_setup"),
             )  # provide old setup to merge mocked state
             if value is not None
             else convert_circuit_setup(state)
@@ -2622,8 +2625,8 @@ CMD_CIRCUIT_PRIORITY = CMD_COMMON | {
         NAME: "set_high_backup_soc",
         TYPE: DeviceHexDataTypes.ui.value,
         STATE_NAME: "high_backup_soc",
-        VALUE_MIN: 11,  # Range to be confirmed!
-        VALUE_MAX: 100,
+        VALUE_MIN: 21,
+        VALUE_MAX: 80,
         VALUE_MIN_STATE: "low_backup_soc",
         VALUE_STATE: "high_backup_soc",
     },
