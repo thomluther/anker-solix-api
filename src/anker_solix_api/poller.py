@@ -938,7 +938,7 @@ async def poll_sites(  # noqa: C901
     ]:
         await api.get_device_pv_status(devices=inverters, fromFile=fromFile)
 
-    # update disaster status for all sites and stand alone devices if supported
+    # update auto disaster status for all sites and stand alone devices if supported
     await api.update_disaster_status(devices=True, fromFile=fromFile, exclude=exclude)
 
     # updates to standalone devices
@@ -1147,11 +1147,13 @@ async def poll_site_details(
                         },
                     )
             # Fetch disaster settings if supported
-            if site.get("site_details", {}).get("disaster_support"):
+            if support := site.get("site_details", {}).get("disaster_support"):
                 await api.get_device_disaster(identifier=site_id, fromFile=fromFile)
-                # fetch first status if not done yet by update sites
-                if not site.get("site_details", {}).get("device_disaster_status"):
-                    await api.update_disaster_status(fromFile=fromFile, exclude=exclude)
+                # Fetch manual disaster status if not done yet by update sites auto disaster update
+                if not support.get("support_auto_disaster"):
+                    await api.get_device_disaster_status(
+                        identifier=site_id, fromFile=fromFile
+                    )
 
     # update account dictionary with number of requests
     api._update_account({"use_files": fromFile})
@@ -1502,20 +1504,18 @@ async def poll_device_details(  # noqa: C901
                 # Get auto disaster support once for device
                 if "disaster_support" not in device:
                     support = await api.get_disaster_support(
-                        identifier=sn, id_type=1, fromFile=fromFile
+                        identifier=sn, fromFile=fromFile
                     )
-                    # Fetch initial disaster status if supported
-                    if support.get("support_auto_disaster"):
-                        await api.get_device_disaster_status(
-                            identifier=sn, id_type=1, fromFile=fromFile
-                        )
                 else:
                     support = device.get("disaster_support", {})
                 # Fetch disaster settings if supported
-                if support.get("support_auto_disaster"):
-                    await api.get_device_disaster(
-                        identifier=sn, id_type=1, fromFile=fromFile
-                    )
+                if support:
+                    await api.get_device_disaster(identifier=sn, fromFile=fromFile)
+                    # Fetch manual disaster status if not done yet by update sites auto disaster update
+                    if not support.get("support_auto_disaster"):
+                        await api.get_device_disaster_status(
+                            identifier=sn, fromFile=fromFile
+                        )
                 # Only owned (admin) devices can query device attributes, shared devices have no permission (Anker Could Bug?)
                 # Fetch PPS TOU plan (pps_use_time) attribute
                 if device.get("is_admin"):

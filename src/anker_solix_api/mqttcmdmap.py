@@ -1102,7 +1102,6 @@ CMD_SB_OFFGRID_SENSITIVITY = CMD_COMMON | {
         TYPE: DeviceHexDataTypes.ui.value,
         STATE_NAME: "offgrid_sensitivity_mode",
         VALUE_OPTIONS: {"high": 0, "low": 1},
-        VALUE_STATE: "offgrid_sensitivity_mode",
     },
 }
 

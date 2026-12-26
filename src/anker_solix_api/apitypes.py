@@ -117,7 +117,7 @@ API_ENDPOINTS: Final[dict] = {
     "v2_scene_info": "power_service/v2/site/platform_get_site_scene",  # Scene info for Home Backup systems
     "user_devices": "power_service/v1/site/list_user_devices",  # List Device details of owned devices, not all device details information included
     "charging_devices": "power_service/v1/site/get_charging_device",  # List of Portable Power Station devices?
-    "get_device_parm": "power_service/v1/site/get_site_device_param",  # Get settings of a device for the provided site id and param type (e.g. Schedules), types [1 2 3 4 5 6 7 12 13 16 18 19 20 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37]
+    "get_device_parm": "power_service/v1/site/get_site_device_param",  # Get settings of a device for the provided site id and param type (e.g. Schedules), types [1 2 3 4 5 6 7 12 13 16 18 20 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42]
     "set_device_parm": "power_service/v1/site/set_site_device_param",  # Apply provided settings to a device for the provided site id and param type (e.g. Schedules),
     "energy_analysis": "power_service/v1/site/energy_analysis",  # Fetch energy data for given time frames
     "v2_energy_analysis": "power_service/v2/site/platform_energy_analysis",  # Fetch energy data for V2 systems, device_types ["all_input", "pv_input","third_party_pv_input", "diesel_input", "third_party_diesel_input", "solarbank", "home_usage", "other_load", "grid"]
@@ -1130,7 +1130,10 @@ class SolixParmType(Enum):
     SOLARBANK_PEAK_SHAVING = (
         "30"  # Gen 4 peak_shaving_soc, peak_shaving_switch\, peak_shaving_upper_limit
     )
-    # SOLARBANK_BACKUP = "33" # backup install and ats setting
+    # BACKUP_SETTINGS = "33" # backup install and ats setting
+    OFFGRID_SENSITIVITY = "36"  # System offgrid sensitivity setting, change accepted, but not shown on App or device, may be hybrid control
+    # GRID_SETTINGS = "38"  # grid_phase_type
+    # UNKNOWN_SETTINGS = "41"  # switch, segments
 
 
 class SolarbankPowerMode(IntEnum):

@@ -1130,7 +1130,9 @@ class AnkerSolixBaseApi:
                     # calculate extra fields if required values were updated
                     if calc_efficiency:
                         pv = device_mqtt.get("pv_yield")
-                        out = device_mqtt.get("output_energy") or device_mqtt.get("output_energy_total")
+                        out = device_mqtt.get("output_energy") or device_mqtt.get(
+                            "output_energy_total"
+                        )
                         charge = device_mqtt.get("charged_energy")
                         if not (discharge := device_mqtt.get("discharged_energy")):
                             # SB2 does not report discharge, but calculates it as Output + Charged - PV
@@ -1166,7 +1168,7 @@ class AnkerSolixBaseApi:
                                 - float(discharge),
                             )
                         # check if device reports overall intput energy
-                        dev_in =device_mqtt.get("output_energy_total")
+                        dev_in = device_mqtt.get("output_energy_total")
                         if pv and out and float(pv) > 0:
                             # Solarbank 3 seem to reduce the reported PV energy by consumed energy (Heating, Socket), so it must be added to input
                             # Input energy = PV + AC charge + loss
@@ -3240,30 +3242,62 @@ class AnkerSolixBaseApi:
         )
 
     async def update_disaster_status(
-        self, devices: bool = False, fromFile: bool = False, exclude: set | None = None
+        self,
+        identifier: str | None = None,
+        devices: bool = False,
+        fromFile: bool = False,
+        exclude: set | None = None,
     ) -> dict:
-        """Update the manual and auto disaster status if supported by site or optional standalone devices."""
+        """Update the manual and auto disaster status if supported by site or optional standalone devices.
+
+        Identifier can be a site_id or device_sn for standalone devices.
+        Without identifier, a site disaster status will only be refreshed if auto disaster is supported.
+        Standalone devices will only be refreshed if devices requested or device identifier provided.
+        """
         # define excluded device types or categories to skip for queries
         if not isinstance(exclude, set):
             exclude = set()
+        if isinstance(identifier, str):
+            id_type = 2 if "_" in identifier else 1 if identifier else 0
+        else:
+            identifier = None
+            id_type = 0
         # cycle through all sites
-        for site_id, site in self.sites.items():
-            if {site.get("site_type")} - exclude and site.get("site_details", {}).get(
-                "disaster_support", {}
-            ).get("support_auto_disaster"):
+        for site_id, site in (
+            self.sites
+            if id_type == 0
+            else {identifier: self.sites.get(identifier, {})}
+            if id_type == 2
+            else {}
+        ).items():
+            # get status if auto disaster supported or manual status requested
+            if (
+                {site.get("site_type")} - exclude
+                and (
+                    support := site.get("site_details", {}).get("disaster_support", {})
+                )
+                and (identifier or support.get("support_auto_disaster"))
+            ):
                 await self.get_device_disaster_status(
                     identifier=site_id, fromFile=fromFile
                 )
         # cycle through all stand alone devices which support auto disaster
-        if devices:
-            for device_sn, device in self.devices.items():
+        if devices or id_type == 1:
+            for device_sn, device in (
+                self.devices
+                if id_type == 0
+                else {identifier: self.devices.get(identifier, {})}
+                if id_type == 1
+                else {}
+            ).items():
                 if (
                     {device.get("type")} - exclude
                     and not device.get("site_id")
-                    and device.get("disaster_support", {}).get("support_auto_disaster")
+                    and (support := device.get("disaster_support", {}))
+                    and (identifier or support.get("support_auto_disaster"))
                 ):
                     await self.get_device_disaster_status(
-                        identifier=device_sn, id_type=1, fromFile=fromFile
+                        identifier=device_sn, fromFile=fromFile
                     )
 
     def get_ems_mode_site_devices(self, site_id: str) -> dict:
@@ -3394,8 +3428,12 @@ class AnkerSolixBaseApi:
         if device:
             dev_type = device.get("type")
             schedule = device.get("ems_schedule") or {}
-            # manual mode is always possible if plan in schedule
-            if schedule.get("custom_rate_plan_info"):
+            power_site_type = site.get("power_site_type", 0)
+            # manual mode should always possible if plan in schedule, but not supported in Home Backup sites?
+            if schedule.get("custom_rate_plan_info") and power_site_type not in [
+                15,
+                17,
+            ]:
                 options.add(SolixEmsUsageMode.custom.name)
             # PPS UPS mode for stand alone PPS
             if dev_type == SolixDeviceType.PPS.value and not site:
@@ -3435,8 +3473,6 @@ class AnkerSolixBaseApi:
         Returns the refreshed EMS mode info or False upon error
         """
 
-        # Validate if selected mode is possible
-        usage_mode_options = self.ems_usage_mode_options(identifier=identifier)
         # Sanitize parameters
         if not isinstance(id_type, int):
             id_type = 2 if "-" in str(identifier) else 1
@@ -3444,6 +3480,11 @@ class AnkerSolixBaseApi:
             usage_mode = (
                 int(usage_mode) if usage_mode.isdigit() else get_enum_value(usage_mode)
             )
+        # Validate if selected mode is possible
+        usage_mode_options = self.ems_usage_mode_options(
+            deviceSn=identifier if id_type == 1 else None,
+            siteId=identifier if id_type == 2 else None,
+        )
         usage_mode = (
             usage_mode
             if usage_mode in iter(SolixEmsUsageMode)
@@ -3484,6 +3525,7 @@ class AnkerSolixBaseApi:
             filedata["sub_mode"] = schedule.get("sub_mode") or {}
             filedata["use_time"] = schedule.get("use_time") or []
         filedata["mode_type"] = usage_mode
+        filedata["schedule_mode"] = {"last_select_mode": usage_mode}
         if toFile:
             # change only relevant parts of existing status
             if not await self.apisession.saveToFile(

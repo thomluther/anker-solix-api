@@ -837,6 +837,11 @@ class AnkerSolixApiExport:
                     "35",
                     "36",
                     "37",
+                    "38",
+                    "39",
+                    "40",
+                    "41",
+                    "42",
                 ]:
                     self._logger.info(
                         "Exporting device parameter type %s settings...", parmtype

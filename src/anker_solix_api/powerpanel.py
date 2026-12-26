@@ -680,15 +680,13 @@ class AnkerSolixPowerpanelApi(AnkerSolixBaseApi):
                         identifier=site_id, fromFile=fromFile
                     )
                 # Fetch disaster settings if supported
-                if site.get("site_details", {}).get("disaster_support"):
+                if support := site.get("site_details", {}).get("disaster_support"):
                     await self.get_device_disaster(
                         identifier=site_id, fromFile=fromFile
                     )
-                    # fetch first status if not done yet by update sites
-                    if not site.get("site_details", {}).get("device_disaster_status"):
-                        await self.update_disaster_status(
-                            fromFile=fromFile, exclude=exclude
-                        )
+                    # Fetch manual disaster status if not done yet by update sites auto disaster update
+                    if not support.get("support_auto_disaster"):
+                        await self.get_device_disaster_status(identifier=site_id, fromFile=fromFile)
                 # Fetch site price and CO2 settings
                 if {ApiCategories.site_price} - exclude:
                     self._logger.debug(
