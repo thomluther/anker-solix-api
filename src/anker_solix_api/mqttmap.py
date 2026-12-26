@@ -1205,7 +1205,7 @@ _A1783_0421 = {
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "02": {
-                NAME: "battery_soc",  # Total SOC of main + Exp batteries?
+                NAME: "main_battery_soc",  # main SOC only
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             # "03": {  # Note: This seems to be actually 0 for A1783/85 (FW bug)
@@ -1238,7 +1238,7 @@ _A1783_0421 = {
                 SIGNED: False,
             },
             "08": {
-                NAME: "main_battery_soc",  # SOC of main battery only
+                NAME: "battery_soc_a6_08?",  # Only main battery. mirror of a4_02, FW bug?
                 TYPE: DeviceHexDataTypes.ui.value,
             },
         },
@@ -2599,53 +2599,53 @@ _A1790_0500 = {
     "a2": {
         BYTES: {
             "10": {
-                NAME: "unknown_energy_a2_10?", #
+                NAME: "unknown_energy_a2_10?",  #
                 TYPE: DeviceHexDataTypes.var.value,
                 FACTOR: 0.001,
                 SIGNED: False,
             },
             "16": {
-                NAME: "unknown_energy_a2_16?", #
+                NAME: "unknown_energy_a2_16?",  #
                 TYPE: DeviceHexDataTypes.var.value,
                 FACTOR: 0.001,
                 SIGNED: False,
             },
             "22": {
-                NAME: "unknown_energy_a2_22?", #
+                NAME: "unknown_energy_a2_22?",  #
                 TYPE: DeviceHexDataTypes.var.value,
                 FACTOR: 0.001,
                 SIGNED: False,
             },
             "26": {
-                NAME: "unknown_energy_a2_26?", #
+                NAME: "unknown_energy_a2_26?",  #
                 TYPE: DeviceHexDataTypes.var.value,
                 FACTOR: 0.001,
                 SIGNED: False,
             },
             "30": {
-                NAME: "unknown_energy_a2_30?", #
+                NAME: "unknown_energy_a2_30?",  #
                 TYPE: DeviceHexDataTypes.var.value,
                 FACTOR: 0.001,
                 SIGNED: False,
             },
             "34": {
-                NAME: "unknown_energy_a2_34?", #
+                NAME: "unknown_energy_a2_34?",  #
                 TYPE: DeviceHexDataTypes.var.value,
                 FACTOR: 0.001,
                 SIGNED: False,
             },
             "38": {
-                NAME: "unknown_energy_a2_38?", #
+                NAME: "unknown_energy_a2_38?",  #
                 TYPE: DeviceHexDataTypes.var.value,
                 FACTOR: 0.001,
                 SIGNED: False,
             },
             "60": {
-                NAME: "unknown_power_a2_60?", # needs confirmation with solar input
+                NAME: "unknown_power_a2_60?",  # needs confirmation with solar input
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "62": {
-                NAME: "unknown_power_a2_62?", # always 0, both while charging at about 1500 W and on battery
+                NAME: "unknown_power_a2_62?",  # always 0, both while charging at about 1500 W and on battery
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "64": {
@@ -2669,19 +2669,19 @@ _A1790_0500 = {
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "78": {
-                NAME: "input_energy_total", # Lifetime AC (+ DC?) input energy in Wh
+                NAME: "input_energy_total",  # Lifetime AC (+ DC?) input energy in Wh
                 TYPE: DeviceHexDataTypes.var.value,
                 FACTOR: 0.001,
                 SIGNED: False,
             },
             "82": {
-                NAME: "output_energy_total", # Lifetime AC (+ DC?) output energy in Wh
+                NAME: "output_energy_total",  # Lifetime AC (+ DC?) output energy in Wh
                 TYPE: DeviceHexDataTypes.var.value,
                 FACTOR: 0.001,
                 SIGNED: False,
             },
             "102": {
-                NAME: "unknown_energy_a2_102?", #
+                NAME: "unknown_energy_a2_102?",  #
                 TYPE: DeviceHexDataTypes.var.value,
                 FACTOR: 0.001,
                 SIGNED: False,
