@@ -74,6 +74,8 @@ from .mqttcmdmap import (
     CMD_EV_LOAD_BALANCING,
     CMD_EV_MAX_CHARGE_CURRENT,
     CMD_EV_SOLAR_CHARGING,
+    CMD_EXP_BLINK,
+    CMD_EXP_SWITCH,
     CMD_HB_POWER_LIMITS,
     CMD_LIGHT_MODE,
     CMD_MAIN_BREAKER_LIMIT,
@@ -5270,6 +5272,14 @@ _AS510_0421 = {
                 NAME: "working_status",  # 0 standby / 1 discharge / 2 charge / 3 sleep / 4 shutdown / 5 ???
                 TYPE: DeviceHexDataTypes.ui.value,
             },
+            "02": {
+                NAME: "unknown_a3_02?",  # Always 3 with 3 expansions, same as expansion_packs
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "03": {
+                NAME: "expansion_packs_active?",  # 3 with 3 expansions on, 2 while one expansion is switched off
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
             "04": {
                 # Ceiling for the charge limit control (VALUE_MAX_STATE in the 0100 group).
                 # 1800 W in every captured frame while fed from 120 V/60 Hz, i.e. 120 V x 15 A;
@@ -5662,7 +5672,11 @@ _AS510_0409 = (
                 "00": {  # Confirmed total of all expansions
                     NAME: "expansion_soc",
                     TYPE: DeviceHexDataTypes.ui.value,
-                }
+                },
+                "01": {
+                    NAME: "unknown_a3_01?",  # Always 3 with 3 expansions, same as a2, also while one expansion is off
+                    TYPE: DeviceHexDataTypes.ui.value,
+                },
             }
         },
     }
@@ -5685,10 +5699,27 @@ _AS510_0409 = (
                 },
                 "23": [
                     {
+                        # Discharging (1) also seen on a full pack while the S5000 was idle and plugged in
                         NAME: f"exp_{idx}_status",  # Inactive (0), Discharging (1), Charging (2)
                         MASK: 0x03,
-                    }
+                    },
+                    {
+                        NAME: f"exp_{idx}_blink_status",  # 1 while the locate blink is running
+                        MASK: 0x04,
+                    },
+                    {
+                        NAME: f"exp_{idx}_switch_status",  # Off (0), On (1)
+                        MASK: 0x08,
+                    },
+                    {
+                        NAME: f"exp_{idx}_unknown_23?",  # Raw status byte, observed 0x00, 0x08, 0x09, 0x0a, 0x0c, 0x0e
+                        MASK: 0xFF,
+                    },
                 ],
+                "24": {
+                    NAME: f"exp_{idx}_unknown_24?",  # Always 0 so far, heating status?
+                    TYPE: DeviceHexDataTypes.ui.value,
+                },
                 "25": {
                     NAME: f"exp_{idx}_temperature",
                     TYPE: DeviceHexDataTypes.ui.value,
@@ -8208,14 +8239,45 @@ SOLIXMQTTMAP: Final[dict] = {
             SolixMqttCommands.outage_alert_switch: CMD_OUTAGE_ALERT_SWITCH_V2,
             # b0 = grid outage alert switch, mirrored in a4 key 31 bit1
         },
+        "0104": {
+            # Expansion pack command group, addressed by exp_N_position (a2) and exp_N_sn (a3)
+            # Switch uses field a4, blink uses field a5
+            COMMAND_LIST: [
+                SolixMqttCommands.exp_1_switch,
+                SolixMqttCommands.exp_2_switch,
+                SolixMqttCommands.exp_3_switch,
+                SolixMqttCommands.exp_4_switch,
+                SolixMqttCommands.exp_5_switch,
+                SolixMqttCommands.exp_1_blink,
+                SolixMqttCommands.exp_2_blink,
+                SolixMqttCommands.exp_3_blink,
+                SolixMqttCommands.exp_4_blink,
+                SolixMqttCommands.exp_5_blink,
+            ],
+            SolixMqttCommands.exp_1_switch: CMD_EXP_SWITCH[1],
+            SolixMqttCommands.exp_2_switch: CMD_EXP_SWITCH[2],
+            SolixMqttCommands.exp_3_switch: CMD_EXP_SWITCH[3],
+            SolixMqttCommands.exp_4_switch: CMD_EXP_SWITCH[4],
+            SolixMqttCommands.exp_5_switch: CMD_EXP_SWITCH[5],
+            SolixMqttCommands.exp_1_blink: CMD_EXP_BLINK[1],
+            SolixMqttCommands.exp_2_blink: CMD_EXP_BLINK[2],
+            SolixMqttCommands.exp_3_blink: CMD_EXP_BLINK[3],
+            SolixMqttCommands.exp_4_blink: CMD_EXP_BLINK[4],
+            SolixMqttCommands.exp_5_blink: CMD_EXP_BLINK[5],
+        },
         # Interval: Irregular, triggered on app actions
         "0402": {
+            # Observed with the host SN or an expansion SN on state changes
             "a2": {
                 BYTES: {
                     "00": {
                         NAME: "device_sn",
                         TYPE: DeviceHexDataTypes.str.value,
                         LENGTH: 17,
+                    },
+                    "17": {
+                        NAME: "unknown_a2_17?",  # Observed 4 and 5
+                        TYPE: DeviceHexDataTypes.ui.value,
                     },
                 }
             },
@@ -8227,6 +8289,7 @@ SOLIXMQTTMAP: Final[dict] = {
         "0421": _AS510_0421,
         "0425": {
             # Auto backup window started (7) / ended (8), fast charging plan started (10) / ended (11), AC grid loss (89)
+            # Observed once: 6 on AC unplug, 89 with a3 = SoC % about 5 s later, 5 on AC replug; 5 and 6 carry no a3/a4
             "a2": {NAME: "event_code"},
             "a3": {
                 BYTES: {
@@ -8252,6 +8315,7 @@ SOLIXMQTTMAP: Final[dict] = {
         "0830": _PPS_VERSIONS_0830,
         # Interval: Only as response to status request, same content as 0421
         "0900": _AS510_0421,
+        # "0904" # Response to 0104 on state_info: status 00, only a1 = 0x32, no data fields
     },
     # PPS F1500
     "A1772": {
