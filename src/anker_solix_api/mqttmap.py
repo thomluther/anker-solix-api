@@ -4976,7 +4976,7 @@ _AS220_0421 = {
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "10": {
-                NAME: "ac_input_status",  # AC input status (0/1), mirrors a7.03 plug status
+                NAME: "ac_input_status",  # AC input status (0 inactive, 1 active)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "11": {
@@ -5412,7 +5412,7 @@ _AS510_0421 = {
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "10": {
-                NAME: "ac_input_status",  # AC input status (0/1), mirrors a7.03 plug status
+                NAME: "ac_input_status",  # AC input status (0 inactive, 1 active)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "11": {
@@ -5491,6 +5491,19 @@ _AS510_0421 = {
             "02": {
                 NAME: "generator_stop_soc",
                 TYPE: DeviceHexDataTypes.ui.value,
+            },
+        }
+    },
+    "d8": {
+        BYTES: {
+            "09": {
+                NAME: "battery_power_signed", # Power draw from battery. Negative is discharging, positive is charging.
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "11": {
+                NAME: "bat_charge_power", # 0 while discharge, otherwise follows AC input during charge
+                TYPE: DeviceHexDataTypes.sile.value,
+                SIGNED: False,
             },
         }
     },
@@ -5660,6 +5673,22 @@ _AS510_0409 = (
                     NAME: f"exp_{idx}_sn",
                     TYPE: DeviceHexDataTypes.str.value,
                 },
+                "18": {
+                    NAME: f"exp_{idx}_position",  # logical position & Exp fields run in reverse order of physical chain
+                    TYPE: DeviceHexDataTypes.ui.value,
+                },
+                "19": {
+                    NAME: f"exp_{idx}_sw_version",
+                    VALUES: 4,
+                    REVERSED: True,
+                    TYPE: DeviceHexDataTypes.var.value,
+                },
+                "23": [
+                    {
+                        NAME: f"exp_{idx}_status",  # Inactive (0), Discharging (1), Charging (2)
+                        MASK: 0x03,
+                    }
+                ],
                 "25": {
                     NAME: f"exp_{idx}_temperature",
                     TYPE: DeviceHexDataTypes.ui.value,
@@ -5715,6 +5744,10 @@ _AS510_0502 = {
             },
             "05": {
                 NAME: "ac_input_power_total?",  # mirrors a6.00
+                TYPE: DeviceHexDataTypes.sile.value,
+            },
+            "07": {
+                NAME: "unknown_a4_07?",  # Voltage maybe? Fluctuated while charging and discharging, but ~ 5 * installed batteries
                 TYPE: DeviceHexDataTypes.sile.value,
             },
         }
@@ -8192,6 +8225,28 @@ SOLIXMQTTMAP: Final[dict] = {
         "0409": _AS510_0409,
         # Interval: ~3-5 seconds, but only with realtime trigger
         "0421": _AS510_0421,
+        "0425": {
+            # Auto backup window started (7) / ended (8), fast charging plan started (10) / ended (11), AC grid loss (89)
+            "a2": {NAME: "event_code"},
+            "a3": {
+                BYTES: {
+                    "00": {
+                        # Window start, or the SoC % for AC grid loss (89); 0 on end events
+                        NAME: "event_start_timestamp",
+                        TYPE: DeviceHexDataTypes.var.value,
+                    },
+                }
+            },
+            "a4": {
+                BYTES: {
+                    "00": {
+                        # Window end, 0xFFFFFFFF if open-ended; 0 on end events
+                        NAME: "event_end_timestamp",
+                        TYPE: DeviceHexDataTypes.var.value,
+                    },
+                }
+            },
+        },
         # Interval: ?? rarely but may be regular, eventually accumulated energy stats
         "0502": _AS510_0502,
         "0830": _PPS_VERSIONS_0830,
