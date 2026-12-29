@@ -243,8 +243,7 @@ def remove_path_key(data: dict | list, path: str) -> Any | None:
         item = current[int(parts[-1]) if isinstance(current, list) else parts[-1]]
         if isinstance(current, list):
             return current.pop(item)
-        else:
-            return current.pop(item, None)
+        return current.pop(item, None)
     except KeyError, IndexError, TypeError, ValueError:
         return None
 
@@ -773,13 +772,13 @@ def convert_pps_output_schedule(
     return None
 
 
-def next_occurrence(
-    slot: dict, now: datetime = datetime.now().astimezone()
-) -> datetime | None:
+def next_occurrence(slot: dict, now: datetime | None) -> datetime | None:
     """Return next occurance from a slot containing weekdays and time, based on provided now datetime."""
 
     if not isinstance(slot, dict):
         return None
+    if not isinstance(now, datetime):
+        now = datetime.now().astimezone()
     occurrences = []
     hours, minutes, seconds = map(
         int, [*(slot.get("time") or "00:00").split(":"), 0, 0, 0][:3]

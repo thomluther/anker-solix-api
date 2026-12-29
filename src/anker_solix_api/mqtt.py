@@ -91,7 +91,7 @@ class AnkerSolixMqttSession:
         if not isinstance(device_map, dict):
             device_map = {}
         self.bt_map = {
-            mac.replace(":",""): {
+            mac.replace(":", ""): {
                 key: item
                 for key, item in dev.items()
                 if key in ["device_sn", "device_pn"]
@@ -125,8 +125,9 @@ class AnkerSolixMqttSession:
             self.mqtt_stats = MqttDataStats()
             # we should always subscribe from on_connect callback to be sure
             # our subscribe is persisted across reconnection.
-            for topic in self.subscriptions:
-                errcode, mid = self.client.subscribe(topic)
+            # iterate over a copy, since failed topics are removed and other threads may add topics
+            for topic in list(self.subscriptions):
+                errcode, mid = client.subscribe(topic)
                 # check for connection error during subscription
                 if errcode != mqtt.MQTT_ERR_SUCCESS:
                     self._logger.error(
@@ -151,9 +152,10 @@ class AnkerSolixMqttSession:
         self, client: mqtt.Client, userdata: mqtt.Any, msg: mqtt.MQTTMessage
     ) -> None:
         """Define callback when a PUBLISH message is received from the server."""
-        # update mqtt stats
-        self.mqtt_stats.add_bytes(count=len(msg.payload))
+        # NOTE: Any exception raised here would stop the paho network loop, while the client still reports to be connected
         try:
+            # update mqtt stats
+            self.mqtt_stats.add_bytes(count=len(msg.payload))
             # default MQTT payload decode is UTF-8
             message = json.loads(msg.payload.decode())
             # Extract timestamp field from expected dictionary in message
@@ -168,7 +170,91 @@ class AnkerSolixMqttSession:
             )
             # extract message payload
             payload = json.loads(message.get("payload") or "[]")
-        except (ValueError, TypeError, AttributeError) as err:
+            # Third party models not included in payload
+            if not (model := payload.get("pn") if isinstance(payload, dict) else None):
+                # extract model from received topic
+                model = (str(msg.topic).split("/")[2:3] or [None])[0]
+            if not (
+                device_sn := payload.get("sn") if isinstance(payload, dict) else None
+            ):
+                # extract sn from received topic
+                device_sn = (str(msg.topic).split("/")[3:4] or [None])[0]
+            # hex data from devices use data fields, json strings from X1 use trans fields
+            data = (
+                (payload.get("data") or payload.get("trans"))
+                if isinstance(payload, dict)
+                else payload
+            )
+            # Decrypt base64-encoded encrypted data field from expected dictionary in message payload
+            data = b64decode(data) if isinstance(data, str) else data
+            self._logger.debug(
+                "Api %s MQTT session client received message dated %s: %s on topic: %s",
+                self.apisession.nickname,
+                timestamp,
+                message,
+                msg.topic,
+            )
+            extracted_values = {}
+            # Update data stats
+            if isinstance(data, bytes):
+                hd = None
+                if "data" in payload:
+                    # structure hex data and extract values
+                    hd = DeviceHexData(model=model, mac_map=self.bt_map, hexbytes=data)
+                elif "trans" in payload:
+                    # structure json data and extract values
+                    hd = DeviceJsonData(model=model, hexbytes=data)
+                    # use dict as data to distinguish format for subsequent callbacks
+                    data = hd.data
+                # extract values and update stats
+                self.mqtt_stats.add_data(device_data=hd or data, model=model)
+                if not hd:
+                    self._logger.debug(
+                        "Api %s MQTT session client received message from device %s (%s) with unknown payload data format:\n%s",
+                        self.apisession.nickname,
+                        device_sn,
+                        model,
+                        str(payload),
+                    )
+                # save extracted values in common mqtt data cache
+                elif device_sn and model:
+                    extracted_values = hd.values()
+                    # get embedded data from other devices
+                    if (embedded_list := extracted_values.get(EMBEDDED)) is not None:
+                        for edata in embedded_list:
+                            embedded_sn = edata.get("sn", "")
+                            device = self.mqtt_data.get(embedded_sn) or {}
+                            self.mqtt_data[embedded_sn] = (
+                                device
+                                | edata.get(EMBEDDED, {})
+                                | {"last_message": timestamp}
+                            )
+                    else:
+                        # get existing mqtt data for device
+                        device = self.mqtt_data.get(device_sn) or {}
+                        topics = set(device.get("topics") or [])
+                        topics.add(msg.topic)
+                        self.mqtt_data[device_sn] = (
+                            device
+                            | extracted_values
+                            | {"last_message": timestamp, "topics": list(topics)}
+                        )
+            elif data:
+                # no encoded data in payload, print object whatever it is
+                self._logger.debug(
+                    "Api %s MQTT session client received message from device %s (%s) with non-byte data:\n%s",
+                    self.apisession.nickname,
+                    device_sn,
+                    model,
+                    str(data),
+                )
+            # call message callback if defined
+            if callable(self._message_callback):
+                self._message_callback(
+                    self, msg.topic, message, data, model, device_sn, extracted_values
+                )
+
+        except (ValueError, TypeError, AttributeError, RecursionError) as err:
             # an exception raised here would stop the paho network loop
             self._logger.debug(
                 "Api %s MQTT session client dropped malformed message on topic %s: %s (%s)",
@@ -176,88 +262,6 @@ class AnkerSolixMqttSession:
                 msg.topic,
                 msg.payload,
                 err,
-            )
-            return
-        # Third party models not included in payload
-        if not (model := payload.get("pn") if isinstance(payload, dict) else None):
-            # extract model from received topic
-            model = (str(msg.topic).split("/")[2:3] or [None])[0]
-        if not (device_sn := payload.get("sn") if isinstance(payload, dict) else None):
-            # extract sn from received topic
-            device_sn = (str(msg.topic).split("/")[3:4] or [None])[0]
-        # hex data from devices use data fields, json strings from X1 use trans fields
-        data = (
-            (payload.get("data") or payload.get("trans"))
-            if isinstance(payload, dict)
-            else payload
-        )
-        # Decrypt base64-encoded encrypted data field from expected dictionary in message payload
-        data = b64decode(data) if isinstance(data, str) else data
-        self._logger.debug(
-            "Api %s MQTT session client received message dated %s: %s on topic: %s",
-            self.apisession.nickname,
-            timestamp,
-            message,
-            msg.topic,
-        )
-        extracted_values = {}
-        # Update data stats
-        if isinstance(data, bytes):
-            hd = None
-            if "data" in payload:
-                # structure hex data and extract values
-                hd = DeviceHexData(model=model, mac_map=self.bt_map, hexbytes=data)
-            elif "trans" in payload:
-                # structure json data and extract values
-                hd = DeviceJsonData(model=model, hexbytes=data)
-                # use dict as data to distinguish format for subsequent callbacks
-                data = hd.data
-            # extract values and update stats
-            self.mqtt_stats.add_data(device_data=hd or data, model=model)
-            if not hd:
-                self._logger.debug(
-                    "Api %s MQTT session client received message from device %s (%s) with unknown payload data format:\n%s",
-                    self.apisession.nickname,
-                    device_sn,
-                    model,
-                    str(payload),
-                )
-            # save extracted values in common mqtt data cache
-            elif device_sn and model:
-                extracted_values = hd.values()
-                # get embedded data from other devices
-                if (embedded_list := extracted_values.get(EMBEDDED)) is not None:
-                    for edata in embedded_list:
-                        embedded_sn = edata.get("sn", "")
-                        device = self.mqtt_data.get(embedded_sn) or {}
-                        self.mqtt_data[embedded_sn] = (
-                            device
-                            | edata.get(EMBEDDED, {})
-                            | {"last_message": timestamp}
-                        )
-                else:
-                    # get existing mqtt data for device
-                    device = self.mqtt_data.get(device_sn) or {}
-                    topics = set(device.get("topics") or [])
-                    topics.add(msg.topic)
-                    self.mqtt_data[device_sn] = (
-                        device
-                        | extracted_values
-                        | {"last_message": timestamp, "topics": list(topics)}
-                    )
-        elif data:
-            # no encoded data in payload, print object whatever it is
-            self._logger.debug(
-                "Api %s MQTT session client received message from device %s (%s) with non-byte data:\n%s",
-                self.apisession.nickname,
-                device_sn,
-                model,
-                str(data),
-            )
-        # call message callback if defined
-        if callable(self._message_callback):
-            self._message_callback(
-                self, msg.topic, message, data, model, device_sn, extracted_values
             )
 
     def on_disconnect(
@@ -535,24 +539,25 @@ class AnkerSolixMqttSession:
         """Connect MQTT client, it will optionally being created if none configured yet."""
         if not (self.client or await self.create_client()):
             return None
-        if not self.client.is_connected():
+        # use local reference, since the session may be cleaned up while waiting
+        client = self.client
+        if not client.is_connected():
             # Stop any previous thread before starting new one
-            self.client.loop_stop()
+            # This waits for the thread to finish and must not block the event loop
+            await asyncio.get_running_loop().run_in_executor(None, client.loop_stop)
             # Use Non blocking connect with loop_start
-            self.client.connect_async(
-                host=self.host, port=self.port, keepalive=keepalive
-            )
+            client.connect_async(host=self.host, port=self.port, keepalive=keepalive)
             # Start the loop to process network traffic and callbacks
-            self.client.loop_start()
+            client.loop_start()
         # Wait briefly for the client to establish the connection
         # Paho's connect_async is non-blocking; some servers are fast but we still
         # need to wait until client.is_connected() becomes True before returning.
         interval = 0.2
         waited = 0.0
-        while not self.client.is_connected() and waited < self.client.connect_timeout:
+        while not client.is_connected() and waited < client.connect_timeout:
             await asyncio.sleep(interval)
             waited += interval
-        return self.client
+        return client
 
     def is_connected(self) -> bool:
         """Return MQTT client connection state if client was started already."""
@@ -638,11 +643,18 @@ class AnkerSolixMqttSession:
         return self.client
 
     def cleanup(self):
-        """Clean up client connections and delete certificate files."""
-        if self.is_connected():
-            self.client.disconnect()
-            self.client.loop_stop()
-        self.client = None
+        """Clean up client connections and delete certificate files without blocking event loop."""
+        if self.client:
+            # Always stop the network thread, otherwise it retries the connection forever if the client is not connected
+            # use a local copy for async cleanup and clear the session client
+            client = self.client
+            self.client = None
+
+            async def stop_client() -> None:
+                await asyncio.to_thread(client.disconnect)
+                await asyncio.to_thread(client.loop_stop)
+
+            asyncio.get_running_loop().create_task(stop_client())
         self.subscriptions = set()
         self.triggered_devices = set()
         self._message_callback = None

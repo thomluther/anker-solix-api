@@ -1084,9 +1084,38 @@ async def poll_site_details(
                     await api.get_power_limit(siteId=site_id, fromFile=fromFile)
                 # Get disaster support once for site
                 if "disaster_support" not in site.get("site_details", {}):
-                    await api.get_disaster_support(
-                        identifier=site_id, fromFile=fromFile
-                    )
+                    if site_type == SolixDeviceType.HOME_BACKUP.value:
+                        # work around for AX170 systems, which do not list storm guard support properly
+                        # query will be done with E10 device details instead and moved to site details
+                        device = next(
+                            iter(
+                                [
+                                    dev
+                                    for dev in (
+                                        site.get("home_backup_system_info") or {}
+                                    ).get("solarbank_list")
+                                    or []
+                                    if dev.get("device_pn") == "A17E1"
+                                ]
+                            ),
+                            {},
+                        )
+                        if sn := device.get("device_sn"):
+                            await api.get_disaster_support(
+                                identifier=sn, fromFile=fromFile
+                            )
+                            api._update_site(
+                                site_id,
+                                {
+                                    "disaster_support": api.devices.get(sn, {}).pop(
+                                        "disaster_support", {}
+                                    )
+                                },
+                            )
+                    else:
+                        await api.get_disaster_support(
+                            identifier=site_id, fromFile=fromFile
+                        )
             # Fetch CO2 Ranking if not excluded
             if not ({f"{site_type}_energy"} & exclude):
                 api._logger.debug(
@@ -1147,10 +1176,12 @@ async def poll_site_details(
                         },
                     )
             # Fetch disaster settings if supported
-            if support := site.get("site_details", {}).get("disaster_support"):
+            if support := (site.get("site_details", {})).get("disaster_support"):
                 await api.get_device_disaster(identifier=site_id, fromFile=fromFile)
                 # Fetch manual disaster status if not done yet by update sites auto disaster update
-                if not support.get("support_auto_disaster"):
+                if not support.get("support_auto_disaster") or not (
+                    site.get("site_details", {})
+                ).get("device_disaster_status"):
                     await api.get_device_disaster_status(
                         identifier=site_id, fromFile=fromFile
                     )

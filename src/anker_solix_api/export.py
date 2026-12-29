@@ -1703,14 +1703,18 @@ class AnkerSolixApiExport:
 
                 # Get device disaster information for devices not assigned to a site, charging_disaster endpoints work on both cloud servers
                 # Note: Only shared or owned standalone devices will be listed for account, admin does not need to be checked
-                if not site_id and dev_type in [
-                    api.SolixDeviceType.POWERPANEL.value,
-                    api.SolixDeviceType.PPS.value,
-                    api.SolixDeviceType.SOLARBANK_PPS.value,
-                    api.SolixDeviceType.HOME_BACKUP.value,
-                    api.SolixDeviceType.COMBINER_BOX.value,
-                    api.SolixDeviceType.GENERATOR.value,
-                ]:
+                # Home Backup devices must be queried independent of site id as fallback, since AX170 sites do not properly list storm guard support
+                if (
+                    not site_id
+                    and dev_type
+                    in [
+                        api.SolixDeviceType.POWERPANEL.value,
+                        api.SolixDeviceType.PPS.value,
+                        api.SolixDeviceType.SOLARBANK_PPS.value,
+                        api.SolixDeviceType.COMBINER_BOX.value,
+                        api.SolixDeviceType.GENERATOR.value,
+                    ]
+                ) or dev_type == api.SolixDeviceType.HOME_BACKUP.value:
                     self._logger.info(
                         "Exporting Charging device disaster data for standalone device..."
                     )

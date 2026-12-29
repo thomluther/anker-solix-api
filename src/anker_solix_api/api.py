@@ -1125,27 +1125,41 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                     # is copied to relevant devices and data extracted according to actual time and defined plans
                     elif key == "ems_schedule" and isinstance(value, dict):
                         device[key] = dict(value)
+                        mysite = self.sites.get(device.get("site_id") or "") or {}
+                        dev_type = device.get("type")
                         # set default presets for no active schedule slot
                         # TODO: Implement further extracts once respective plan changes are supported
                         mode_type = value.get("mode_type") or (
                             SolixEmsUsageMode.standard_ups.value
-                            if SolixDeviceType.PPS.value
+                            if dev_type == SolixDeviceType.PPS.value
+                            else SolixEmsUsageMode.self_consumption.value
+                            if (dev_type == SolixDeviceType.HOME_BACKUP.value or mysite.get("site_type") == SolixDeviceType.HOME_BACKUP.value)
                             else SolixEmsUsageMode.custom.value
                         )
                         # define default presets, will be updated if active slot found for mode
-                        device.update(
-                            {
-                                "preset_usage_mode": mode_type,
-                                # "preset_system_output_power": value.get(
-                                #     "default_home_load"
-                                # )
-                                # or SolixDefaults.PRESET_NOSCHEDULE
-                                # if mode_type == SolarbankUsageMode.manual.value
-                                # else 0
-                                # if mode_type == SolarbankUsageMode.smartplugs.value
-                                # else None,
-                            }
-                        )
+                        device.update({"preset_usage_mode": mode_type})
+                        # check whether now in active backup interval to update usage mode info because active backup mode is not reflected in schedule object
+                        if backup := (
+                            mysite.get("site_details", {}).get("device_disaster")
+                            or device.get("device_disaster")
+                            or {}
+                        ):
+                            ranges = (backup.get("disaster_details")) or [{}]
+                            start = ranges[0].get("start_time") or 0
+                            end = ranges[0].get("end_time") or 0
+                            switch = bool(backup.get("manual_disaster_switch"))
+                            # update valid backup list item data
+                            device.update(
+                                {
+                                    "preset_usage_mode": SolixEmsUsageMode.backup.value
+                                    if switch
+                                    and start < datetime.now().timestamp() < end
+                                    else mode_type,
+                                    "preset_manual_backup_start": start,
+                                    "preset_manual_backup_end": end,
+                                    "preset_backup_option": switch,
+                                }
+                            )
 
                     # PPS specific keys
                     elif (

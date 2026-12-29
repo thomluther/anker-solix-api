@@ -7,7 +7,9 @@ It also provides an MQTT device factory to create correct device class instance 
 
 from __future__ import annotations  # noqa: TID251
 
+import asyncio
 import contextlib
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from .apitypes import DeviceHexDataTypes, SolixDefaults
@@ -811,9 +813,11 @@ class SolixMqttDevice:
                     else None,
                     encoding_type=self.controls.get(command, {}).get(COMMAND_ENCODING),
                 )
-                # Wait for publish completion with timeout
+                # Wait for publish completion with timeout, without blocking the event loop
                 with contextlib.suppress(ValueError, RuntimeError):
-                    mqtt_info.wait_for_publish(timeout=5)
+                    await asyncio.get_running_loop().run_in_executor(
+                        None, partial(mqtt_info.wait_for_publish, timeout=5)
+                    )
                 if not mqtt_info.is_published():
                     self._logger.error(
                         "MQTT device %s (%s) failed to publish command: %s",

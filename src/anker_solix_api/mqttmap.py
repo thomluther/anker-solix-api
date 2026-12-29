@@ -734,8 +734,12 @@ _A1763_0421 = {
                 SIGNED: True,
                 TYPE: DeviceHexDataTypes.ui.value,
             },
+            "01": {
+                NAME: "battery_status",  # 0=standby, 1=discharge, 2=Charge,
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
             "02": {
-                NAME: "battery_soc",
+                NAME: "main_battery_soc",  # SOC of main battery only
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "03": {
@@ -765,7 +769,7 @@ _A1763_0421 = {
                 SIGNED: False,
             },
             "08": {
-                NAME: "main_battery_soc",  # SOC of main battery only
+                NAME: "battery_soc_a6_08?",  #  Should be total SOC in total blob, To be confirmed with installed exp at different SOC
                 TYPE: DeviceHexDataTypes.ui.value,
             },
         },
@@ -1238,7 +1242,7 @@ _A1783_0421 = {
                 SIGNED: False,
             },
             "08": {
-                NAME: "battery_soc_a6_08?",  # Only main battery. mirror of a4_02, FW bug?
+                NAME: "battery_soc_a6_08?",  #  Should be total SOC in total blob, but only main SOC without Exp SOC, mirror of a4_02 (FW bug?)
                 TYPE: DeviceHexDataTypes.ui.value,
             },
         },
@@ -4938,7 +4942,7 @@ _AS220_0421 = {
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "02": {
-                NAME: "battery_soc",  # Battery SOC
+                NAME: "main_battery_soc",  # SOC of main battery only
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "03": {
@@ -4968,7 +4972,7 @@ _AS220_0421 = {
                 SIGNED: False,
             },
             "08": {
-                NAME: "main_battery_soc",  # SOC of main battery only
+                NAME: "battery_soc_a6_08?",  #  Should be total SOC in total blob, to be confirmed with Exp at different SOC
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "10": {
@@ -5374,7 +5378,7 @@ _AS510_0421 = {
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "02": {
-                NAME: "battery_soc",  # Battery SOC
+                NAME: "main_battery_soc",  # SOC of main battery only
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "03": {
@@ -5404,7 +5408,7 @@ _AS510_0421 = {
                 SIGNED: False,
             },
             "08": {
-                NAME: "main_battery_soc",  # SOC of main battery only
+                NAME: "battery_soc",  # Confirmed total SOC in total blob, includes expansions
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "10": {
@@ -5634,6 +5638,54 @@ _AS510_0421 = {
     },
     "fe": {NAME: "msg_timestamp"},
 }
+
+_AS510_0409 = (
+    # S5000 expansions
+    {
+        TOPIC: "param_info",
+        "a2": {NAME: "expansion_packs"},
+        "a3": {
+            BYTES: {
+                "00": {  # Confirmed total of all expansions
+                    NAME: "expansion_soc",
+                    TYPE: DeviceHexDataTypes.ui.value,
+                }
+            }
+        },
+    }
+    | {
+        f"a{3 + idx}": {
+            BYTES: {
+                "00": {
+                    NAME: f"exp_{idx}_sn",
+                    TYPE: DeviceHexDataTypes.str.value,
+                },
+                "25": {
+                    NAME: f"exp_{idx}_temperature",
+                    TYPE: DeviceHexDataTypes.ui.value,
+                    SIGNED: True,
+                },
+                "26": {
+                    NAME: f"exp_{idx}_soc",
+                    TYPE: DeviceHexDataTypes.ui.value,
+                },
+                "27": {
+                    NAME: f"exp_{idx}_soh",
+                    TYPE: DeviceHexDataTypes.ui.value,
+                },
+                "28": {
+                    NAME: f"exp_{idx}_type",
+                    TYPE: DeviceHexDataTypes.str.value,
+                },
+            }
+        }
+        for idx in range(1, 6)
+    }
+    | {
+        "fe": {NAME: "msg_timestamp"},
+    }
+)
+
 
 _AS510_0502 = {
     # S5000 state info with energies
@@ -8136,6 +8188,8 @@ SOLIXMQTTMAP: Final[dict] = {
             },
             "fe": {NAME: "msg_timestamp"},
         },
+        # Interval: ~3-5 seconds, but only with realtime trigger
+        "0409": _AS510_0409,
         # Interval: ~3-5 seconds, but only with realtime trigger
         "0421": _AS510_0421,
         # Interval: ?? rarely but may be regular, eventually accumulated energy stats

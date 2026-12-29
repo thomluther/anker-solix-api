@@ -2960,23 +2960,39 @@ class AnkerSolixBaseApi:
             result = testSchedule
         if result:
             if id_type == 1:
-                # cache under device_details
-                self._update_dev({"device_sn": identifier, "device_disaster": result})
+                # cache under device_details and update extracted values from used schedule
+                dev = self.devices.get(identifier, {})
+                self._update_dev(
+                    {"device_sn": identifier, "device_disaster": result}
+                    | (
+                        {"schedule": schedule}
+                        if (schedule := dev.get("schedule"))
+                        else {"ems_schedule": schedule}
+                        if (schedule := dev.get("ems_schedule"))
+                        else {}
+                    )
+                )
             else:
                 # cache under site_details
                 self._update_site(identifier, {"device_disaster": result})
-                # update extracted data from backup schedule for sites with devices using device_disaster, like Solarbank PPS
+                # update extracted data from backup schedule for sites with devices using device_disaster
                 for dev in [
-                    d
-                    for d in self.devices.values()
-                    if d.get("site_id") == identifier and d.get("schedule")
+                    d for d in self.devices.values() if d.get("site_id") == identifier
                 ]:
-                    self._update_dev(
-                        {
-                            "device_sn": dev.get("device_sn"),
-                            "schedule": dev.get("schedule"),
-                        }
-                    )
+                    if dev.get("schedule"):
+                        self._update_dev(
+                            {
+                                "device_sn": dev.get("device_sn"),
+                                "schedule": dev.get("schedule"),
+                            }
+                        )
+                    elif dev.get("ems_schedule"):
+                        self._update_dev(
+                            {
+                                "device_sn": dev.get("device_sn"),
+                                "ems_schedule": dev.get("ems_schedule"),
+                            }
+                        )
         return result
 
     async def get_device_disaster_status(
@@ -3082,17 +3098,18 @@ class AnkerSolixBaseApi:
             identifier=identifier, id_type=id_type, fromFile=toFile
         )
 
-    async def set_manual_backup(
+    async def set_manual_backup(  # noqa: C901
         self,
         identifier: str,
         id_type: int | None = None,
         enable: bool = False,
         start_time: int | datetime | None = None,
         end_time: int | datetime | None = None,
+        duration: timedelta | None = None,
         disaster_type: int = 1,  # 1 = manual disaster plan
         toFile: bool = False,
         cache_only: bool = False,
-    ) -> dict:
+    ) -> bool | dict:
         """Disable or enable manual backup mode for a system or standalone device over a time window.
 
         Notes: This method currently supports only a single manual backup slot.
@@ -3101,8 +3118,9 @@ class AnkerSolixBaseApi:
         start_time / end_time are unix epoch seconds; end_time must be after start_time.
         The server auto-generates the event uuid.
         If cache_only is True, only the api cache structure will be updated without api calls (e.g. for testing)
-        Returns the refreshed disaster configuration or an empty dict upon error
+        Returns the refreshed disaster configuration or False upon error
         """
+        # validate parameters
         if not isinstance(id_type, int):
             id_type = 2 if "-" in str(identifier) else 1
         if isinstance(start_time, datetime):
@@ -3113,8 +3131,58 @@ class AnkerSolixBaseApi:
             end_time = int(end_time.timestamp())
         elif not isinstance(end_time, int):
             end_time = None
-        if not isinstance(enable, bool):
+        if isinstance(enable, bool | int):
             enable = bool(enable)
+        else:
+            enable = None
+        def_duration = int(timedelta(hours=3).total_seconds())
+        duration = (
+            int(max(duration, timedelta(minutes=5)).total_seconds())
+            if isinstance(duration, timedelta)
+            else None
+        )
+        times_provided = not (
+            start_time is None and end_time is None and duration is None
+        )
+        # fast quit if nothing to change
+        if not times_provided and enable is None:
+            self._logger.error(
+                "Api %s no valid manual backup options provided",
+                self.apisession.nickname,
+            )
+            return False
+        # make sure backup start and end time are valid and merged with optional parameters before applying them
+        now_ts = int(datetime.now().astimezone().timestamp())
+        now_ts -= now_ts % 60
+        backup = (
+            self.sites.get(identifier, {})
+            .get("site_details", {})
+            .get("device_disaster")
+            if id_type == 2
+            else self.devices.get(identifier, {}).get("device_disaster") or {}
+        )
+        ranges = (backup.get("disaster_details")) or [{}]
+        start_time = int(
+            start_time or min(ranges[0].get("start_time") or now_ts, now_ts)
+        )
+        end_time = int(
+            end_time
+            or max(
+                ranges[0].get("end_time") or 0,
+                start_time + (duration or def_duration),
+                now_ts,
+            )
+        )
+        start_time -= start_time % 60
+        end_time -= end_time % 60
+        enable = enable if enable is not None else (backup.get("manual_disaster_switch") or False)
+        if enable and end_time <= now_ts:
+            start_time = now_ts
+        if start_time or end_time:
+            end_time = max(start_time or end_time, end_time or start_time)
+            start_time = min(start_time or end_time, end_time or start_time)
+            if start_time == end_time or duration:
+                end_time = start_time + (duration or def_duration)
         data = {
             "identifier_id": identifier,
             "type": id_type,
@@ -3123,15 +3191,18 @@ class AnkerSolixBaseApi:
         if (
             enable
             and not cache_only
-            and not (start_time and end_time and end_time > start_time)
+            and not (
+                start_time and end_time and end_time > start_time and end_time > now_ts
+            )
         ):
             self._logger.error(
-                "Api %s error for set_manual_backup: end_time '%s' must be after start_time '%s'",
+                "Api %s error for set_manual_backup: end_time '%s' must be after start_time '%s' and after now '%s'",
                 self.apisession.nickname,
                 start_time,
                 end_time,
+                now_ts,
             )
-            return {}
+            return False
         filedata = {}
         if toFile or cache_only:
             # change only relevant parts of existing disaster details
@@ -3189,7 +3260,7 @@ class AnkerSolixBaseApi:
                 / f"{API_FILEPREFIXES['charging_get_site_device_disaster']}_modified_{identifier}.json",
                 data={"code": 0, "msg": "success!", "data": filedata},
             ):
-                return {}
+                return False
             # mock also the disaster status file if disabled or enabled with an active backup
             if not enable or (start_time < datetime.now().timestamp() < end_time):
                 # Mock status in place and use it to update the file as well to skip a reload
@@ -3235,7 +3306,7 @@ class AnkerSolixBaseApi:
                 )
             ).get("code")
             if not isinstance(code, int) or int(code) != 0:
-                return {}
+                return False
         # return refreshed config and update cache
         return await self.get_device_disaster(
             identifier=identifier, id_type=id_type, fromFile=toFile
@@ -3463,6 +3534,7 @@ class AnkerSolixBaseApi:
         identifier: str,
         id_type: int | None = None,
         usage_mode: int | str | None = None,
+        new_plan: dict | list | None = None,
         toFile: bool = False,
     ) -> dict | False:
         """Set the EMS mode for a system or standalone device.
@@ -3470,6 +3542,7 @@ class AnkerSolixBaseApi:
         id_type: 1 for device identifier, 2 for site identifier, default None for auto detect from identifier format
         usage_mode must be a defined SolixEmsUsageMode name or value and be an allowed usage mode option for the device or system.
         If usage mode requires a plan or sub_mode, those must be added to the payload, otherwise the plan may get wiped upon setting the mode.
+        A new_plan for the selected mode can optionally be provided, but it is not validated and must fulfill the specific plan rules.
         Returns the refreshed EMS mode info or False upon error
         """
 
@@ -3480,6 +3553,8 @@ class AnkerSolixBaseApi:
             usage_mode = (
                 int(usage_mode) if usage_mode.isdigit() else get_enum_value(usage_mode)
             )
+        if not isinstance(new_plan, dict | list):
+            new_plan = None
         # Validate if selected mode is possible
         usage_mode_options = self.ems_usage_mode_options(
             deviceSn=identifier if id_type == 1 else None,
@@ -3503,7 +3578,7 @@ class AnkerSolixBaseApi:
         }
         # use different path for manual backup mode activation
         if usage_mode == SolixEmsUsageMode.backup:
-            return self.set_manual_backup(
+            await self.set_manual_backup(
                 identifier=identifier, id_type=id_type, enable=True, toFile=toFile
             )
         # get list of affected devices and update them
@@ -3519,13 +3594,22 @@ class AnkerSolixBaseApi:
         if usage_mode == SolixEmsUsageMode.custom:
             filedata["sub_mode"] = schedule.get("sub_mode") or {}
             filedata["custom_rate_plan_info"] = (
-                schedule.get("custom_rate_plan_info") or {}
+                new_plan or schedule.get("custom_rate_plan_info") or {}
             )
         elif usage_mode == SolixEmsUsageMode.time_of_use:
             filedata["sub_mode"] = schedule.get("sub_mode") or {}
-            filedata["use_time"] = schedule.get("use_time") or []
+            filedata["use_time"] = new_plan or schedule.get("use_time") or []
         filedata["mode_type"] = usage_mode
-        filedata["schedule_mode"] = {"last_select_mode": usage_mode}
+        if usage_mode != SolixEmsUsageMode.backup:
+            filedata["schedule_mode"] = {"last_select_mode": usage_mode}
+        # disable first an active manual backup mode if active
+        if (
+            schedule.get("mode_type") == SolixEmsUsageMode.backup
+            or device.get("preset_usage_mode") == SolixEmsUsageMode.backup
+        ):
+            await self.set_manual_backup(
+                identifier=identifier, id_type=id_type, enable=False, toFile=toFile
+            )
         if toFile:
             # change only relevant parts of existing status
             if not await self.apisession.saveToFile(
@@ -3538,7 +3622,7 @@ class AnkerSolixBaseApi:
                 },
             ):
                 return {}
-        else:
+        elif usage_mode != SolixEmsUsageMode.backup:
             code = (
                 await self.apisession.request(
                     "post",

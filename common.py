@@ -180,7 +180,7 @@ def print_field_values(
                     fields.append(("", ""))
             elif key != "topics":
                 # convert timestamps to readable data and time for printout
-                if "timestamp" in key and isinstance(value, int | float):
+                if key.endswith("timestamp") and isinstance(value, int | float):
                     value = f"{value!s} ({convert_isotimestamp(value)})"
                 elif key.endswith("_settings"):
                     # print integer as bitmask
