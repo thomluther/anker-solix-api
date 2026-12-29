@@ -1011,6 +1011,16 @@ class AnkerSolixBaseApi:
                             elif key == "ota_progress":
                                 # cap any progress numbers 0-100%
                                 device_mqtt["ota_progress"] = min(100, max(0, value))
+                            elif key == "temp_unit_fahrenheit" and device.get(
+                                "is_passive"
+                            ):
+                                # get the hub temp unit as well if controlled through a proxy device
+                                if (sns := device.get("station_sn")) and (
+                                    unit := self.devices.get(sns, {})
+                                    .get("mqtt_data", {})
+                                    .get("temp_unit_fahrenheit")
+                                ) is not None:
+                                    device_mqtt["station_temp_unit_fahrenheit"] = unit
                             value_updated = bool(
                                 key not in ["topics", "expansion_packs"]
                                 and "timestamp" not in key
@@ -3162,20 +3172,33 @@ class AnkerSolixBaseApi:
             else self.devices.get(identifier, {}).get("device_disaster") or {}
         )
         ranges = (backup.get("disaster_details")) or [{}]
+        enable = (
+            enable
+            if enable is not None
+            else (backup.get("manual_disaster_switch") or False)
+        )
         start_time = int(
-            start_time or min(ranges[0].get("start_time") or now_ts, now_ts)
+            start_time
+            or (
+                min(ranges[0].get("start_time") or now_ts, now_ts)
+                if enable
+                else ranges[0].get("start_time") or 0
+            )
         )
         end_time = int(
             end_time
-            or max(
-                ranges[0].get("end_time") or 0,
-                start_time + (duration or def_duration),
-                now_ts,
+            or (
+                max(
+                    ranges[0].get("end_time") or 0,
+                    start_time + (duration or 0),
+                    now_ts,
+                )
+                if enable
+                else ranges[0].get("end_time") or 0
             )
         )
         start_time -= start_time % 60
         end_time -= end_time % 60
-        enable = enable if enable is not None else (backup.get("manual_disaster_switch") or False)
         if enable and end_time <= now_ts:
             start_time = now_ts
         if start_time or end_time:
@@ -3385,7 +3408,6 @@ class AnkerSolixBaseApi:
                     SolixDeviceType.COMBINER_BOX.value,
                     SolixDeviceType.PPS.value,
                 ]
-                and (not (sns := dev.get("station_sn")) or sns == sn)
             )
         }
 
@@ -3431,10 +3453,16 @@ class AnkerSolixBaseApi:
             identifier,
         )
         if fromFile:
-            resp = await self.apisession.loadFromFile(
-                Path(self.testDir())
-                / f"{API_FILEPREFIXES['get_ems_mode']}_{identifier}.json"
-            )
+            if not (
+                resp := await self.apisession.loadFromFile(
+                    Path(self.testDir())
+                    / f"{API_FILEPREFIXES['get_ems_mode']}_modified_{identifier}.json"
+                )
+            ):
+                resp = await self.apisession.loadFromFile(
+                    Path(self.testDir())
+                    / f"{API_FILEPREFIXES['get_ems_mode']}_{identifier}.json"
+                )
         else:
             # Ignore Api errors from endpoint if they fail
             try:
@@ -3578,7 +3606,7 @@ class AnkerSolixBaseApi:
         }
         # use different path for manual backup mode activation
         if usage_mode == SolixEmsUsageMode.backup:
-            await self.set_manual_backup(
+            return await self.set_manual_backup(
                 identifier=identifier, id_type=id_type, enable=True, toFile=toFile
             )
         # get list of affected devices and update them
@@ -3601,15 +3629,16 @@ class AnkerSolixBaseApi:
             filedata["use_time"] = new_plan or schedule.get("use_time") or []
         filedata["mode_type"] = usage_mode
         if usage_mode != SolixEmsUsageMode.backup:
-            filedata["schedule_mode"] = {"last_select_mode": usage_mode}
-        # disable first an active manual backup mode if active
-        if (
-            schedule.get("mode_type") == SolixEmsUsageMode.backup
-            or device.get("preset_usage_mode") == SolixEmsUsageMode.backup
-        ):
-            await self.set_manual_backup(
-                identifier=identifier, id_type=id_type, enable=False, toFile=toFile
-            )
+            # NOTE: last_select_mode setting is not being applied by cloud
+            # filedata["schedule_mode"] = {"last_select_mode": usage_mode}
+            # disable first an active manual backup mode if active
+            if (
+                schedule.get("mode_type") == SolixEmsUsageMode.backup
+                or device.get("preset_usage_mode") == SolixEmsUsageMode.backup
+            ):
+                await self.set_manual_backup(
+                    identifier=identifier, id_type=id_type, enable=False, toFile=toFile
+                )
         if toFile:
             # change only relevant parts of existing status
             if not await self.apisession.saveToFile(
@@ -3618,10 +3647,10 @@ class AnkerSolixBaseApi:
                 data={
                     "code": 0,
                     "msg": "success!",
-                    "data": json.dumps(schedule | filedata, separators=(",", ":")),
+                    "data": schedule | filedata,
                 },
             ):
-                return {}
+                return False
         elif usage_mode != SolixEmsUsageMode.backup:
             code = (
                 await self.apisession.request(
@@ -3631,7 +3660,7 @@ class AnkerSolixBaseApi:
                 )
             ).get("code")
             if not isinstance(code, int) or int(code) != 0:
-                return {}
+                return False
         # return refreshed config and update cache
         return await self.get_ems_mode(
             identifier=identifier, id_type=id_type, fromFile=toFile

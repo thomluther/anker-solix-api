@@ -791,6 +791,9 @@ async def poll_sites(  # noqa: C901
                             or mysite.get("function_switch")
                             or {}
                         )
+                        # add set load power
+                        if "ems_mode_power" in mysite:
+                            sb["set_load_power"] = str(mysite.get("ems_mode_power",""))
                         if sn := api._update_dev(
                             sb,
                             siteId=myid,

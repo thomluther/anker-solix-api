@@ -1129,12 +1129,19 @@ class AnkerSolixApi(AnkerSolixBaseApi):
                         dev_type = device.get("type")
                         # set default presets for no active schedule slot
                         # TODO: Implement further extracts once respective plan changes are supported
-                        mode_type = value.get("mode_type") or (
-                            SolixEmsUsageMode.standard_ups.value
-                            if dev_type == SolixDeviceType.PPS.value
-                            else SolixEmsUsageMode.self_consumption.value
-                            if (dev_type == SolixDeviceType.HOME_BACKUP.value or mysite.get("site_type") == SolixDeviceType.HOME_BACKUP.value)
-                            else SolixEmsUsageMode.custom.value
+                        mode_type = (
+                            value.get("mode_type")
+                            or (
+                                SolixEmsUsageMode.standard_ups.value
+                                if dev_type == SolixDeviceType.PPS.value
+                                else SolixEmsUsageMode.self_consumption.value
+                                if (
+                                    dev_type == SolixDeviceType.HOME_BACKUP.value
+                                    or mysite.get("site_type")
+                                    == SolixDeviceType.HOME_BACKUP.value
+                                )
+                                else SolixEmsUsageMode.custom.value
+                            )
                         )
                         # define default presets, will be updated if active slot found for mode
                         device.update({"preset_usage_mode": mode_type})

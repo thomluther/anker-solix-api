@@ -2117,6 +2117,14 @@ class SolixSwitchMode(IntEnum):
     unknown = -1
 
 
+class SolixTemperatureUnit(IntEnum):
+    """Int Enumeration for Anker Solix temperature unit."""
+
+    celsius = 0
+    fahrenheit = 1
+    unknown = -1
+
+
 class SolixSwitchModeV2(StrEnum):
     """Str Enumeration for generic Anker Solix switch modes V2."""
 
