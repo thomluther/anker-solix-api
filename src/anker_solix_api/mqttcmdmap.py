@@ -609,11 +609,12 @@ CMD_ENERGY_SAVING_SWITCH = CMD_COMMON | {
     },
 }
 
-# Commands: Expansion pack addressing, shared by the switch and blink commands, no timestamp field
+# Commands: Expansion pack addressing, shared by the switch and blink commands
+# The app sends this command without a timestamp and with encoding_type 2,
+# but the S5000 also accepts the default encoding with the common fe timestamp
 CMD_EXP_SELECT = {
-    idx: CMD_HEADER
+    idx: CMD_COMMON
     | {
-        COMMAND_ENCODING: 2,  # encoding_type 2 used by the app for this command message
         "a2": {
             NAME: "set_exp_position",  # exp_N_position of the target expansion pack
             TYPE: DeviceHexDataTypes.ui.value,
