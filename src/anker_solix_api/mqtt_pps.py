@@ -100,6 +100,16 @@ FEATURES = {
     SolixMqttCommands.battery_only_switch: MODELS,
     SolixMqttCommands.display_language_select: MODELS,
     SolixMqttCommands.outage_alert_switch: MODELS,
+    SolixMqttCommands.exp_1_switch: MODELS,
+    SolixMqttCommands.exp_1_blink: MODELS,
+    SolixMqttCommands.exp_2_switch: MODELS,
+    SolixMqttCommands.exp_2_blink: MODELS,
+    SolixMqttCommands.exp_3_switch: MODELS,
+    SolixMqttCommands.exp_3_blink: MODELS,
+    SolixMqttCommands.exp_4_switch: MODELS,
+    SolixMqttCommands.exp_4_blink: MODELS,
+    SolixMqttCommands.exp_5_switch: MODELS,
+    SolixMqttCommands.exp_5_blink: MODELS,
     # SolixMqttCommands.ac_frequency_select: MODELS, # NOTE: May have dependencies and should not be used
 }
 

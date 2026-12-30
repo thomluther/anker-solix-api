@@ -1026,6 +1026,14 @@ class AnkerSolixBaseApi:
                                 and "timestamp" not in key
                                 and "_packs" not in key
                             )
+                        elif (
+                            model == "AS510"
+                            and str(key).startswith("exp_")
+                            and str(key).endswith("_position")
+                            and value is not None
+                        ):
+                            # S5000 expansion position, needed for the 0104 expansion commands
+                            device_mqtt[key] = value
                         # use expansion values only if installed
                         elif (
                             any(

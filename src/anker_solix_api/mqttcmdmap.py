@@ -255,6 +255,16 @@ class SolixMqttCommands:
     zone_2_temperature: str = "zone_2_temperature"
     cooling_mode: str = "cooling_mode"
     voltage_protection_mode: str = "voltage_protection_mode"
+    exp_1_switch: str = "exp_1_switch"
+    exp_1_blink: str = "exp_1_blink"
+    exp_2_switch: str = "exp_2_switch"
+    exp_2_blink: str = "exp_2_blink"
+    exp_3_switch: str = "exp_3_switch"
+    exp_3_blink: str = "exp_3_blink"
+    exp_4_switch: str = "exp_4_switch"
+    exp_4_blink: str = "exp_4_blink"
+    exp_5_switch: str = "exp_5_switch"
+    exp_5_blink: str = "exp_5_blink"
     tbd_switch: str = "tbd_switch"
 
     def asdict(self) -> dict:
@@ -597,6 +607,54 @@ CMD_ENERGY_SAVING_SWITCH = CMD_COMMON | {
         NAME: "set_energy_saving_switch",  # Disable (0) | Enable (1)
         STATE_NAME: "energy_saving_switch",
     },
+}
+
+# Commands: Expansion pack addressing, shared by the switch and blink commands
+# The app sends this command without a timestamp and with encoding_type 2,
+# but the S5000 also accepts the default encoding with the common fe timestamp
+CMD_EXP_SELECT = {
+    idx: CMD_COMMON
+    | {
+        "a2": {
+            NAME: "set_exp_position",  # exp_N_position of the target expansion pack
+            TYPE: DeviceHexDataTypes.ui.value,
+            VALUE_STATE: f"exp_{idx}_position",
+        },
+        "a3": {
+            NAME: "set_exp_sn",  # exp_N_sn of the target expansion pack
+            TYPE: DeviceHexDataTypes.str.value,
+            LENGTH: 17,
+            VALUE_STATE: f"exp_{idx}_sn",
+        },
+    }
+    for idx in range(1, 6)
+}
+
+CMD_EXP_SWITCH = {
+    idx: CMD_EXP_SELECT[idx]
+    | {
+        # Command: Expansion pack power switch setting
+        "a4": CMD_SWITCH["a2"]
+        | {
+            NAME: "set_exp_switch",  # Off (0), On (1)
+            STATE_NAME: f"exp_{idx}_switch_status",
+        },
+    }
+    for idx in range(1, 6)
+}
+
+CMD_EXP_BLINK = {
+    idx: CMD_EXP_SELECT[idx]
+    | {
+        # Command: Expansion pack locate blink, stops by itself
+        "a5": {
+            NAME: "set_exp_blink",  # Blink (1)
+            TYPE: DeviceHexDataTypes.ui.value,
+            VALUE_OPTIONS: {"blink": 1},
+            VALUE_DEFAULT: 1,
+        },
+    }
+    for idx in range(1, 6)
 }
 
 CMD_LIGHT_SWITCH = CMD_COMMON | {
