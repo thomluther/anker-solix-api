@@ -1034,6 +1034,9 @@ class AnkerSolixBaseApi:
                                     f"exp_{x}_soc",
                                     f"exp_{x}_temperature",
                                     f"exp_{x}_soh",
+                                    f"exp_{x}_position",
+                                    f"exp_{x}_switch",
+                                    f"exp_{x}_identify",
                                 ]
                                 and (
                                     float(mqtt.get("expansion_packs", 0)) >= x
@@ -1051,7 +1054,7 @@ class AnkerSolixBaseApi:
                                     # trigger capacity calculation if SOH is changing
                                     calc_capacity = True
                                 device_mqtt[key] = val
-                            else:
+                            elif str(key).endswith(("_soc", "_temperature")):
                                 # trigger capacity calculation if SOC or type is changing
                                 val = f"{float(value):.0f}"
                                 if str(key).endswith("_soc") and val != device_mqtt.get(
@@ -1059,6 +1062,8 @@ class AnkerSolixBaseApi:
                                 ):
                                     calc_capacity = True
                                 device_mqtt[key] = val
+                            else:
+                                device_mqtt[key] = value
                         elif key in ["output_cutoff_data", "min_soc", "power_cutoff"]:
                             device_mqtt["power_cutoff"] = str(value)
                         elif key in [

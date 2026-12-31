@@ -1222,7 +1222,6 @@ class SolarbankUsageMode(IntEnum):
     manual = 3  # manual time plan for home load output
     backup = 4  # This is used to reflect active backup mode in scene_info, but this mode cannot be set directly in schedule and mode is just temporary
     use_time = 5  # Use Time plan with AC types and smart meter
-    # smart_learning = 6  # TODO(SB3): To be confirmed
     smart = 7  # Smart mode for AI based charging and discharging
     time_slot = 8  # Time slot mode for dynamic tariffs
 
@@ -1232,10 +1231,15 @@ class SolixEmsUsageMode(IntEnum):
 
     unknown = 0
     self_consumption = 1  # AC output based on measured smart meter power
-    smart_plugs = 2  # AC output based on measured smart plug power
-    custom = 3  # custom time plan for home load output
-    backup = 4  # This is used to reflect active backup mode in scene_info, but this mode cannot be set directly in schedule and mode is just temporary
+    smart_plugs = (
+        2  # # TODO(SB4): To be confirmed, AC output based on measured smart plug power
+    )
+    custom = 3  # # TODO(SB4): To be confirmed, custom time plan for home load output
+    backup = 4  # reflect active manual backup mode in scene_info, but this mode cannot be set directly in schedule and mode is just temporary
     time_of_use = 5  # TOU plan for seasons, tariffs slots and tariff pricing, includes backup reserve SOC for TOU
+    smart = 7  # TODO(SB4): To be confirmed
+    dynamic_tariff = 8  # TODO(SB4): To be confirmed
+    auto_backup = 9  # Reflect active storm guard charge in scene info, this mode cannot be actively toggled
     standard_ups = 12  # PPS Standard mode (UPS), no plan in use
 
 
@@ -1953,6 +1957,33 @@ class SolixPlantStatus(StrEnum):
     standby = "3"
     fault = "4"
     unknown = "unknown"
+
+
+class SolixGeneratorMode(StrEnum):
+    """Str Enumeration for Anker Solix generator modes."""
+
+    standby = "0"
+    on = "1"  # to be confirmed
+    unknown = "unknown"
+
+
+class SolixGeneratorType(StrEnum):
+    """Str Enumeration for Anker Solix generator types."""
+
+    smart_diesel = "1"  # to be confirmed for Anker smart generators
+    standby_diesel = "2"  # to be confirmed for 3rd party standby generators
+    portable_diesel = "3"  # 3rd party portable generator
+    unknown = "0"
+
+
+class SolixGeneratorConnectionType(StrEnum):
+    """Str Enumeration for Anker Solix generator connection types."""
+
+    power_dock = "1"  # AX170 connected
+    battery_device = (
+        "2"  # For E10 connection? Potentially also for other Solarbank devices?
+    )
+    unknown = "0"
 
 
 class SolixBatteryStatus(StrEnum):

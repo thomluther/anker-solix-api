@@ -42,6 +42,7 @@ from anker_solix_api.apitypes import (
     SolixDisasterStatus,
     SolixDisplayTimeoutMode,
     SolixDoorStatus,
+    SolixEmsUsageMode,
     SolixEvChargerSolarMode,
     SolixEvChargerStatus,
     SolixEvChargerWipeMode,
@@ -2130,17 +2131,17 @@ class AnkerSolixApiMonitor:
                         f"{'SG Status':<{col3}}: {get_enum_name(SolixDisasterStatus, m2, 'unknown' if m2 else '-----').title()} ({m2})"
                     )
                 m1 = (
-                    cm and str(mqtt.get("usage_mode", ""))
+                    cm and (str(mqtt.get("usage_mode", "")) or mqtt.get("ems_mode", ""))
                     if devtype == SolixDeviceType.PPS.value
                     else ""
                 )
                 m2 = cm and mqtt.get("storm_guard_switch", "")
                 m4 = cm and mqtt.get("storm_guard_timestamp", "")
-                if m1 or str(m2):
+                if str(m1) or str(m2):
                     if str(m4):
                         m4 = convert_isotimestamp(m4) or m4
                     CONSOLE.info(
-                        f"{'Usage Mode':<{col1}}: {m1 and (c or cm)}{get_enum_name(SolixPpsUsageMode, m1, '----').replace('_', ' ').title() + ' (' + (m1 or '-') + ')':<{col2}}{co} "
+                        f"{'Usage Mode':<{col1}}: {str(m1) and (c or cm)}{get_enum_name(SolixPpsUsageMode if "usage_mode" in mqtt else SolixEmsUsageMode, m1, '----').replace('_', ' ').title() + ' (' + (str(m1) or '-') + ')':<{col2}}{co} "
                         f"{'Storm Guard':<{col3}}: {str(m2) and (c or cm)}{get_enum_name(SolixSwitchMode, m2, '---').upper()} ({str(m2) or '-'}) {m4 or ''!s}{co}"
                     )
                 m1 = (cm and str(mqtt.get("active_tariff", ""))) or str(

@@ -101,6 +101,16 @@ FEATURES = {
     SolixMqttCommands.display_language_select: MODELS,
     SolixMqttCommands.outage_alert_switch: MODELS,
     # SolixMqttCommands.ac_frequency_select: MODELS, # NOTE: May have dependencies and should not be used
+    SolixMqttCommands.expansion_1_switch: MODELS,
+    SolixMqttCommands.expansion_2_switch: MODELS,
+    SolixMqttCommands.expansion_3_switch: MODELS,
+    SolixMqttCommands.expansion_4_switch: MODELS,
+    SolixMqttCommands.expansion_5_switch: MODELS,
+    SolixMqttCommands.expansion_1_identify: MODELS,
+    SolixMqttCommands.expansion_2_identify: MODELS,
+    SolixMqttCommands.expansion_3_identify: MODELS,
+    SolixMqttCommands.expansion_4_identify: MODELS,
+    SolixMqttCommands.expansion_5_identify: MODELS,
 }
 
 

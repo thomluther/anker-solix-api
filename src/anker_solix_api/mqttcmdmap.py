@@ -243,6 +243,16 @@ class SolixMqttCommands:
     ac_frequency_select: str = "ac_frequency_select"
     battery_only_switch: str = "battery_only_switch"
     outage_alert_switch: str = "outage_alert_switch"
+    expansion_1_switch: str = "expansion_1_switch"
+    expansion_2_switch: str = "expansion_2_switch"
+    expansion_3_switch: str = "expansion_3_switch"
+    expansion_4_switch: str = "expansion_4_switch"
+    expansion_5_switch: str = "expansion_5_switch"
+    expansion_1_identify: str = "expansion_1_identify"
+    expansion_2_identify: str = "expansion_2_identify"
+    expansion_3_identify: str = "expansion_3_identify"
+    expansion_4_identify: str = "expansion_4_identify"
+    expansion_5_identify: str = "expansion_5_identify"
     circuit_priority: str = "circuit_priority"
     backup_charge_plan: str = "backup_charge_plan"
     backup_charge_storm_guard: str = "backup_charge_storm_guard"
@@ -712,6 +722,57 @@ CMD_OUTAGE_ALERT_SWITCH_V2 = CMD_COMMON_V2 | {
         NAME: "set_outage_alert_switch",  # Off (0), On (1)
         STATE_NAME: "outage_alert_switch",
     },
+}
+
+# Commands: Expansion pack addressing, shared by the switch and identify commands
+# The app sends this command without a timestamp and with encoding_type 2, but the S5000 accepts default encoding with the common fe timestamp
+CMD_EXPANSION_SELECT = {
+    idx: CMD_COMMON
+    | {
+        COMMAND_ENCODING: 2,  # encoding_type 2 may be required for this command message
+        "a2": {
+            NAME: "set_exp_position",  # exp_N_position of the target expansion pack
+            TYPE: DeviceHexDataTypes.ui.value,
+            VALUE_STATE: f"exp_{idx}_position",
+            VALUE_MIN: 0,
+            VALUE_MAX: 255,
+        },
+        "a3": {
+            NAME: "set_exp_sn",  # exp_N_sn of the target expansion pack
+            TYPE: DeviceHexDataTypes.str.value,
+            LENGTH: 17,
+            VALUE_STATE: f"exp_{idx}_sn",
+        },
+    }
+    for idx in range(1, 6)
+}
+
+CMD_EXPANSION_SWITCH = {
+    idx: CMD_EXPANSION_SELECT[idx]
+    | {
+        # Command: Expansion pack power switch setting
+        "a4": CMD_SWITCH["a2"]
+        | {
+            NAME: "set_exp_switch",  # Off (0), On (1)
+            STATE_NAME: f"exp_{idx}_switch",
+        },
+    }
+    for idx in range(1, 6)
+}
+
+CMD_EXPANSION_IDENTIFY = {
+    idx: CMD_EXPANSION_SELECT[idx]
+    | {
+        # Command: Expansion pack LED blink, stops by itself
+        "a5": {
+            NAME: "set_exp_identify",  # Blink (1)
+            TYPE: DeviceHexDataTypes.ui.value,
+            STATE_NAME: f"exp_{idx}_identify",
+            VALUE_OPTIONS: {"blink": 1},
+            VALUE_DEFAULT: 1,
+        },
+    }
+    for idx in range(1, 6)
 }
 
 CMD_AC_ADAPTER_PROFILE = CMD_COMMON | {

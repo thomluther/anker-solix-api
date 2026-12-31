@@ -63,6 +63,8 @@ from .mqttcmdmap import (
     CMD_DISPLAY_TIMEOUT_MODE,
     CMD_DISPLAY_TIMEOUT_SEC,
     CMD_ENERGY_SAVING_SWITCH,
+    CMD_EXPANSION_IDENTIFY,
+    CMD_EXPANSION_SWITCH,
     CMD_EV_AUTO_CHARGE_RESTART_SWITCH,
     CMD_EV_AUTO_START_SWITCH,
     CMD_EV_CHARGE_RANDOM_DELAY_SWITCH,
@@ -626,11 +628,11 @@ _A1763_0421 = {
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "02": {
-                NAME: "package_count",  # app: packageCount
+                NAME: "expansion_packs",  # installed expansions, app: packageCount
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "03": {
-                NAME: "package_use_count",  # app: packageUseCount
+                NAME: "active_expansion_packs",  # Activated expansions, app: packageUseCount
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "04": {
@@ -1080,11 +1082,11 @@ _A1783_0421 = {
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "02": {
-                NAME: "package_count",  # app: packageCount
+                NAME: "expansion_packs",  # installed expansions, app: packageCount
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "03": {
-                NAME: "package_use_count",  # app: packageUseCount
+                NAME: "active_expansion_packs",  # Activated expansions, app: packageUseCount
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "04": {
@@ -1351,7 +1353,7 @@ _A1783_0421 = {
                 TYPE: DeviceHexDataTypes.str.value,
             },
             {
-                NAME: "exp_1_id",  # app: subPackageNumber, fix slot index
+                NAME: "exp_1_position",  # app: subPackageNumber, fix slot index
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             {
@@ -1378,13 +1380,13 @@ _A1783_0421 = {
             # SOH byte skipped due to FW bug
             {
                 # Firmware constant 1; the locate blink runs without changing it (no usable value)
-                NAME: "exp_1_blink_status",  # app: subPackageBlinkStatus
+                NAME: "exp_1_identify",  # app: subPackageBlinkStatus
                 TYPE: DeviceHexDataTypes.ui.value,
                 OFFSET: 1,
             },
             {
                 # the expansion BMS re-closes it ~2 s after an app "off"
-                NAME: "exp_1_switch_status",  # output state, app: subPackageSwitchStatus
+                NAME: "exp_1_switch",  # output state, app: subPackageSwitchStatus
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             {
@@ -3168,7 +3170,7 @@ _AE103_0405 = {
             },
         },
     },
-    "b8": {NAME: "usage_mode"},
+    "b8": {NAME: "ems_mode"},
     "b9": {NAME: "home_load_preset"},
     "ba": {
         BYTES: {
@@ -3223,7 +3225,7 @@ _AE103_0408 = {
     "a3": {NAME: "local_timestamp"},
     "a4": {NAME: "utc_timestamp"},
     "a7": {NAME: "battery_soc"},
-    "a9": {NAME: "usage_mode"},
+    "a9": {NAME: "ems_mode"},
     "a8": {NAME: "charging_status?"},
     "ab": {NAME: "photovoltaic_power"},
     "ac": {NAME: "pv_yield"},
@@ -3394,7 +3396,7 @@ _A17E1_0405 = {
     "b3": {NAME: "discharged_energy?"},
     "b4": {NAME: "pv_yield?"},
     "b8": {
-        NAME: "usage_mode?"
+        NAME: "ems_mode?"
     },  # 2=self-consume, 4=manual-backup, 5=time-of-use, 8=backup/emergency
     "b9": {
         NAME: "main_breaker_limit?"
@@ -3453,7 +3455,7 @@ _A17E1_0408 = {
     "a4": {NAME: "unknown_timestamp_0408_a4?"},
     "a7": {NAME: "battery_soc?"},
     "a8": {NAME: "expansion_packs?"},  # number of expansion batteries
-    "a9": {NAME: "usage_mode?"},
+    "a9": {NAME: "ems_mode?"},
     "ac": {NAME: "bypass_energy?"},  # same as 0405 b0
     "b2": {NAME: "unknown_energy_0408_b2?"},
     "b7": {NAME: "charged_energy?"},  # same as 0405 b1
@@ -3540,7 +3542,7 @@ _AX170_0405 = (
         "b7": {
             NAME: "max_soc?"
         },  # Statix at 100, Maybe battery health, but from which device??
-        "b8": {NAME: "usage_mode"},  # 2:?, 4:backup_charge, 5:?, 9:?, 10:?
+        "b8": {NAME: "ems_mode"},  # 2:?, 4:backup_charge, 5:TOU, 9:Storm Guard charge, 10:?
         "b9": {
             NAME: "main_breaker_limit?"
         },  # Static, maybe installation setting, It's 200 on tests, so its a good chance its the 200AMP?
@@ -4854,6 +4856,14 @@ _AS220_0421 = {
                 NAME: "working_status",  # 0 idle / 1 discharge / 2 charge / 3 sleep / 4 shutdown / 5 ???
                 TYPE: DeviceHexDataTypes.ui.value,
             },
+            "02": {
+                NAME: "expansion_packs?",  # installed expansion_packs?
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "03": {
+                NAME: "active_expansion_packs?",  # Activated expansions?
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
             "04": {
                 NAME: "ac_input_limit_max",  # Max supported charge limit, seems fix
                 TYPE: DeviceHexDataTypes.sile.value,
@@ -5270,6 +5280,14 @@ _AS510_0421 = {
                 NAME: "working_status",  # 0 standby / 1 discharge / 2 charge / 3 sleep / 4 shutdown / 5 ???
                 TYPE: DeviceHexDataTypes.ui.value,
             },
+            "02": {
+                NAME: "expansion_packs",  # Always 3 with 3 expansions, same as expansion_packs
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
+            "03": {
+                NAME: "active_expansion_packs",  # 3 with 3 expansions on, 2 while one expansion is switched off
+                TYPE: DeviceHexDataTypes.ui.value,
+            },
             "04": {
                 # Ceiling for the charge limit control (VALUE_MAX_STATE in the 0100 group).
                 # 1800 W in every captured frame while fed from 120 V/60 Hz, i.e. 120 V x 15 A;
@@ -5497,11 +5515,11 @@ _AS510_0421 = {
     "d8": {
         BYTES: {
             "09": {
-                NAME: "battery_power_signed", # Power draw from battery. Negative is discharging, positive is charging.
+                NAME: "battery_power_signed",  # Power draw from battery. Negative is discharging, positive is charging.
                 TYPE: DeviceHexDataTypes.sile.value,
             },
             "11": {
-                NAME: "bat_charge_power", # 0 while discharge, otherwise follows AC input during charge
+                NAME: "bat_charge_power",  # 0 while discharge, otherwise follows AC input during charge
                 TYPE: DeviceHexDataTypes.sile.value,
                 SIGNED: False,
             },
@@ -5512,11 +5530,11 @@ _AS510_0421 = {
         # TOU plan managed through the cloud and not present in d9
         BYTES: {
             "00": {
-                NAME: "previous_usage_mode",  # 0x0c idle, 0x05 with an active TOU plan, does not reflect overlay mode like 0x04 for backup?
+                NAME: "previous_ems_mode",  # 0x0c idle, 0x05 with an active TOU plan, does not reflect overlay mode like 0x04 for backup?
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "01": {
-                NAME: "usage_mode",  # 0x0c idle, 0x05/0x04 with an active plan, should corresppond the Api usage mode in ems status
+                NAME: "ems_mode",  # 0x0c idle, 0x05/0x04 with an active plan, should corresppond the Api EMS usage mode
                 TYPE: DeviceHexDataTypes.ui.value,
             },
             "06": {
@@ -5662,7 +5680,11 @@ _AS510_0409 = (
                 "00": {  # Confirmed total of all expansions
                     NAME: "expansion_soc",
                     TYPE: DeviceHexDataTypes.ui.value,
-                }
+                },
+                "01": {
+                    NAME: "expansion_packs_a3_01?",  # Always 3 with 3 expansions, same as a2, also while one expansion is off
+                    TYPE: DeviceHexDataTypes.ui.value,
+                },
             }
         },
     }
@@ -5687,8 +5709,24 @@ _AS510_0409 = (
                     {
                         NAME: f"exp_{idx}_status",  # Inactive (0), Discharging (1), Charging (2)
                         MASK: 0x03,
-                    }
+                    },
+                    {
+                        NAME: f"exp_{idx}_identify",  # 1 while the locate blink is running
+                        MASK: 0x04,
+                    },
+                    {
+                        NAME: f"exp_{idx}_switch",  # Off (0), On (1)
+                        MASK: 0x08,
+                    },
+                    {
+                        NAME: f"exp_{idx}_settings",  # Raw status byte, observed 0x00, 0x08, 0x09, 0x0a, 0x0c, 0x0e
+                        MASK: 0xFF,
+                    },
                 ],
+                "24": {
+                    NAME: f"exp_{idx}_heating_24?",  # Always 0 so far, heating status?
+                    TYPE: DeviceHexDataTypes.ui.value,
+                },
                 "25": {
                     NAME: f"exp_{idx}_temperature",
                     TYPE: DeviceHexDataTypes.ui.value,
@@ -7587,8 +7625,10 @@ SOLIXMQTTMAP: Final[dict] = {
         "0421": _A1783_0421,
         # Event report, sent when backup window starts or ends and on AC grid loss
         "0425": {
-            # Auto backup window started (7) / ended (8), fast charging plan started (10) / ended (11), AC grid loss (89)
+            # Event message: Auto backup window started (7) / ended (8), fast charging plan started (10) / ended (11), AC grid loss (89)
+            # AC lost (6), AC restored (5)
             "a2": {NAME: "event_code"},
+            # NOTE: Dynamic field contents cannot be desribed
             "a3": {
                 BYTES: {
                     "00": {
@@ -8208,6 +8248,32 @@ SOLIXMQTTMAP: Final[dict] = {
             SolixMqttCommands.outage_alert_switch: CMD_OUTAGE_ALERT_SWITCH_V2,
             # b0 = grid outage alert switch, mirrored in a4 key 31 bit1
         },
+        "0104": {
+            # Expansion pack command group, addressed by exp_N_position (a2) and exp_N_sn (a3)
+            # Switch uses field a4, idenfify uses field a5
+            COMMAND_LIST: [
+                SolixMqttCommands.expansion_1_switch,
+                SolixMqttCommands.expansion_2_switch,
+                SolixMqttCommands.expansion_3_switch,
+                SolixMqttCommands.expansion_4_switch,
+                SolixMqttCommands.expansion_5_switch,
+                SolixMqttCommands.expansion_1_identify,
+                SolixMqttCommands.expansion_2_identify,
+                SolixMqttCommands.expansion_3_identify,
+                SolixMqttCommands.expansion_4_identify,
+                SolixMqttCommands.expansion_5_identify,
+            ],
+            SolixMqttCommands.expansion_1_switch: CMD_EXPANSION_SWITCH[1],
+            SolixMqttCommands.expansion_2_switch: CMD_EXPANSION_SWITCH[2],
+            SolixMqttCommands.expansion_3_switch: CMD_EXPANSION_SWITCH[3],
+            SolixMqttCommands.expansion_4_switch: CMD_EXPANSION_SWITCH[4],
+            SolixMqttCommands.expansion_5_switch: CMD_EXPANSION_SWITCH[5],
+            SolixMqttCommands.expansion_1_identify: CMD_EXPANSION_IDENTIFY[1],
+            SolixMqttCommands.expansion_2_identify: CMD_EXPANSION_IDENTIFY[2],
+            SolixMqttCommands.expansion_3_identify: CMD_EXPANSION_IDENTIFY[3],
+            SolixMqttCommands.expansion_4_identify: CMD_EXPANSION_IDENTIFY[4],
+            SolixMqttCommands.expansion_5_identify: CMD_EXPANSION_IDENTIFY[5],
+        },
         # Interval: Irregular, triggered on app actions
         "0402": {
             "a2": {
@@ -8216,6 +8282,10 @@ SOLIXMQTTMAP: Final[dict] = {
                         NAME: "device_sn",
                         TYPE: DeviceHexDataTypes.str.value,
                         LENGTH: 17,
+                    },
+                    "17": {
+                        NAME: "unknown_a2_17?",  # Observed 4 and 5
+                        TYPE: DeviceHexDataTypes.ui.value,
                     },
                 }
             },
@@ -8226,8 +8296,10 @@ SOLIXMQTTMAP: Final[dict] = {
         # Interval: ~3-5 seconds, but only with realtime trigger
         "0421": _AS510_0421,
         "0425": {
-            # Auto backup window started (7) / ended (8), fast charging plan started (10) / ended (11), AC grid loss (89)
+            # Event message: Auto backup window started (7) / ended (8), fast charging plan started (10) / ended (11), AC grid loss (89)
+            # AC lost (6), AC restored (5)
             "a2": {NAME: "event_code"},
+            # NOTE: Dynamic field contents cannot be desribed
             "a3": {
                 BYTES: {
                     "00": {
