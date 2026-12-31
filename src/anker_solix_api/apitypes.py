@@ -721,6 +721,7 @@ A110A  26K Prime Power Bank                     Power Bank
 A110B  20K Prime Power Bank                     Power Bank
 A110G  20K Prime Power Bank                     Power Bank
 A1340  Prime Power Bank                         Power Bank
+A1504  MagStand Charging Station                Charger
 A1722  SOLIX C300                               Portable Power Station
 A1723  SOLIX C300X                              Portable Power Station
 A1725  SOLIX C200(X)                            Portable Power Station
