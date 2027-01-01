@@ -19,6 +19,7 @@ from anker_solix_api.apitypes import (
     SolarbankSchedulePresetType,
     SolarbankUsageMode,
     SolixCircuitPriority,
+    SolixEmsUsageMode,
     SolixPpsLoadMode,
     SolixSwitchMode,
     SolixTariffTypes,
@@ -257,9 +258,10 @@ def print_schedule(schedule: dict) -> None:
     t10 = 10
     plan = schedule or {}
     if usage_mode := plan.get("mode_type") or 0:
-        # SB2 schedule
+        # SB2 schedule or EMS schedule
+        ems = bool(plan.get("schedule_mode"))
         CONSOLE.info(
-            f"{'Usage Mode':<{t2}}: {str(SolarbankUsageMode(usage_mode).name if usage_mode in iter(SolarbankUsageMode) else 'Unknown').capitalize() + ' (' + str(usage_mode) + ')':<{t5 + t5 + t6}} "
+            f"{'Usage Mode':<{t2}}: {get_enum_name(SolixEmsUsageMode if ems else SolarbankUsageMode, usage_mode, 'Unknown').capitalize() + ' (' + str(usage_mode) + ')':<{t5 + t5 + t6}} "
             f"{'Def. Preset':<{t5}}: {plan.get('default_home_load', '----'):>4} W   (Range: {plan.get('min_load', '?')} - {plan.get('max_load', '???')} W)"
         )
         week = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -278,6 +280,8 @@ def print_schedule(schedule: dict) -> None:
                         f"{str(get_enum_name(SolarbankSchedulePresetType, slot.get('charging_type', 0), f'({slot.get("charging_type", "----")})')).replace('_', ' ').title():<{t9}}  "
                         f"{','.join(weekdays):<{t6}}"
                     )
+        # TODO: Add custom rate plan for EMS once structure known
+
         # AC specific plans
         if (rate_plan := plan.get(SolarbankRatePlan.backup) or {}) and (
             ranges := rate_plan.get("ranges") or []

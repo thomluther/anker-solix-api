@@ -6273,7 +6273,7 @@ _EV_CHARGER_0410 = {
     # Standby(0), Preparing(1), Charging(2), Charger_Paused(3), Vehicle_Paused(4), Completed (5), Reserving(6), Disabled(7), Error(8)
 }
 
-_A17A5_0405 = {
+_A17A4_0405 = {
     # SOLIX Everfrost 2 58L
     TOPIC: "param_info",
     "a2": {NAME: "device_sn"},
@@ -6287,15 +6287,7 @@ _A17A5_0405 = {
         NAME: "zone_1_temperature",
         SIGNED: True,
     },  # Full degrees in actual temp unit!
-    "a8": {NAME: "zone_2_switch"},  # 0 off, 1 on
-    "a9": {
-        NAME: "zone_2_target_temperature",
-        SIGNED: True,
-    },  # Full degrees in actual temp unit!
-    "aa": {
-        NAME: "zone_2_temperature",
-        SIGNED: True,
-    },  # Full degrees in actual temp unit!
+    # NOTE: a8-aa are for zone_2 which is not used for A17A4 and A17A3
     "ab": {NAME: "cooling_mode"},  # 0 Eco, 1 Smart, 2 Max
     "ac": {
         TYPE: DeviceHexDataTypes.bin.value,
@@ -6375,12 +6367,12 @@ _A17A5_0405 = {
     "fe": {NAME: "msg_timestamp"},
 }
 
-_A17A5_0889 = {
-    "a2": {NAME: "setting_0889_a2?"},
-    "a3": {NAME: "setting_0889_a3?"},
-    "a4": {NAME: "setting_0889_a4?"},
-    "a5": {NAME: "setting_0889_a5?"},
-    "a6": {NAME: "setting_0889_a6?"},
+_A17A4_0489 = {
+    "a2": {NAME: "input_plug_status"}, # external input connected (1) or none (0)
+    "a3": {NAME: "unknown_0489_a3?"}, # 9 on disconnect, 0 on connect
+    "a4": {NAME: "unknown_0489_a4?"}, # 50 static, meaning unknown
+    "a5": {NAME: "unknown_0489_a5?"}, # 20 static, meaning unknown
+    "a6": {NAME: "unknown_0489_a6?"}, # 20 static, meaning unknown
 }
 
 _X1_JSON = {
@@ -9300,6 +9292,45 @@ SOLIXMQTTMAP: Final[dict] = {
         # Interval: ~300 seconds
         "0500": _DOCK_0500,
     },
+    # Power Cooler Everfrost 2 28L
+    "A17A3": {
+        "004c": CMD_DISPLAY_MODE  # Display brightness: Low (0), Medium (1), High (2)
+        | {
+            "a2": {
+                **CMD_DISPLAY_MODE["a2"],
+                VALUE_OPTIONS: {"low": 0, "medium": 1, "high": 2},
+            }
+        },
+        "0050": CMD_TEMP_UNIT,  # Temperature unit switch: Celsius (0) or Fahrenheit (1)
+        "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
+        "0080": {
+            # zone command group
+            COMMAND_LIST: [
+                SolixMqttCommands.zone_1_switch,  # field a2
+                SolixMqttCommands.zone_1_temperature,  # field a3
+            ],
+            SolixMqttCommands.zone_1_switch: CMD_COMMON
+            | {
+                "a2": {
+                    **CMD_SWITCH["a2"],
+                    NAME: "set_zone_1_switch",  # Off (0), On (1)
+                    STATE_NAME: "zone_1_switch",
+                },
+            },
+            SolixMqttCommands.zone_1_temperature: CMD_TARGET_TEMPERATURE,
+        },
+        "0081": CMD_COOLING_MODE,  # Eco (0), Smart (1), Max (2)
+        "0082": CMD_DISPLAY_SWITCH,  # Display always on switch: Disabled (0) or Enabled (1)
+        "0083": CMD_VOLTAGE_PROTECTION,  # low (0), medium (1), high (2)
+        # Interval: Unknown
+        "0405": _A17A4_0405,
+        # Interval: The device sends once, whenever an external input is connected or disconnected
+        "0889": _A17A4_0489,
+        # Interval: Irregular, triggered on app actions, no fixed interval
+        "0830": _PPS_VERSIONS_0830,
+        # 0889 is the queried copy of 0489
+        "0889": _A17A4_0489,
+    },
     # Power Cooler Everfrost 2 40L
     "A17A4": {
         "004c": CMD_DISPLAY_MODE  # Display brightness: Low (0), Medium (1), High (2)
@@ -9316,8 +9347,6 @@ SOLIXMQTTMAP: Final[dict] = {
             COMMAND_LIST: [
                 SolixMqttCommands.zone_1_switch,  # field a2
                 SolixMqttCommands.zone_1_temperature,  # field a3
-                SolixMqttCommands.zone_2_switch,  # field a4
-                SolixMqttCommands.zone_2_temperature,  # field a5
             ],
             SolixMqttCommands.zone_1_switch: CMD_COMMON
             | {
@@ -9327,35 +9356,21 @@ SOLIXMQTTMAP: Final[dict] = {
                     STATE_NAME: "zone_1_switch",
                 },
             },
-            SolixMqttCommands.zone_1_temperature: CMD_COMMON
-            | {"a3": CMD_TARGET_TEMPERATURE["a3"]},
-            SolixMqttCommands.zone_2_switch: CMD_COMMON
-            | {
-                "a4": {
-                    **CMD_SWITCH["a2"],
-                    NAME: "set_zone_2_switch",  # Off (0), On (1)
-                    STATE_NAME: "zone_2_switch",
-                },
-            },
-            SolixMqttCommands.zone_2_temperature: CMD_COMMON
-            | {
-                "a5": {
-                    **CMD_TARGET_TEMPERATURE["a3"],
-                    NAME: "set_zone_2_target_temperature",
-                    STATE_NAME: "zone_2_target_temperature",
-                },
-            },
+            SolixMqttCommands.zone_1_temperature: CMD_TARGET_TEMPERATURE,
         },
         "0081": CMD_COOLING_MODE,  # Eco (0), Smart (1), Max (2)
         "0082": CMD_DISPLAY_SWITCH,  # Display always on switch: Disabled (0) or Enabled (1)
         "0083": CMD_VOLTAGE_PROTECTION,  # low (0), medium (1), high (2)
         # Interval: Unknown
-        "0405": _A17A5_0405,
+        "0405": _A17A4_0405,
+        # Interval: The device sends once, whenever an external input is connected or disconnected
+        "0889": _A17A4_0489,
         # Interval: Irregular, triggered on app actions, no fixed interval
         "0830": _PPS_VERSIONS_0830,
-        "0889": _A17A5_0889,
+        # 0889 is the queried copy of 0489
+        "0889": _A17A4_0489,
     },
-    # Power Cooler Everfrost 2 58L
+    # Power Cooler Everfrost 2 58L, 2 zones
     "A17A5": {
         "004c": CMD_DISPLAY_MODE  # Display brightness: Low (0), Medium (1), High (2)
         | {
@@ -9382,8 +9397,7 @@ SOLIXMQTTMAP: Final[dict] = {
                     STATE_NAME: "zone_1_switch",
                 },
             },
-            SolixMqttCommands.zone_1_temperature: CMD_COMMON
-            | {"a3": CMD_TARGET_TEMPERATURE["a3"]},
+            SolixMqttCommands.zone_1_temperature: CMD_TARGET_TEMPERATURE,
             SolixMqttCommands.zone_2_switch: CMD_COMMON
             | {
                 "a4": {
@@ -9405,9 +9419,24 @@ SOLIXMQTTMAP: Final[dict] = {
         "0082": CMD_DISPLAY_SWITCH,  # Display always on switch: Disabled (0) or Enabled (1)
         "0083": CMD_VOLTAGE_PROTECTION,  # low (0), medium (1), high (2)
         # Interval: Unknown
-        "0405": _A17A5_0405,
+        "0405": _A17A4_0405 | {
+            # Add fields for zone 2
+            "a8": {NAME: "zone_2_switch"},  # 0 off, 1 on
+            "a9": {
+                NAME: "zone_2_target_temperature",
+                SIGNED: True,
+            },  # Full degrees in actual temp unit!
+            "aa": {
+                NAME: "zone_2_temperature",
+                SIGNED: True,
+            },  # Full degrees in actual temp unit!
+        },
+        # Interval: The device sends once, whenever an external input is connected or disconnected
+        "0889": _A17A4_0489,
         # Interval: Irregular, triggered on app actions, no fixed interval
         "0830": _PPS_VERSIONS_0830,
+        # 0889 is the queried copy of 0489
+        "0889": _A17A4_0489,
     },
     # Powerbank (BT only), embedded messages from charger station only
     "A110A": {

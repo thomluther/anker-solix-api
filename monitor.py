@@ -628,6 +628,9 @@ class AnkerSolixApiMonitor:
                         f"{Color.YELLOW}{'System (' + shift + ')':<{col1}}: {(site.get('site_info') or {}).get('site_name', 'Unknown')}  (Site ID: {siteid}){co}"
                     )
                     site_type = str(site.get("site_type", ""))
+                    site_features = (
+                        site.get("feature_switch") or site.get("function_switch") or {}
+                    )
                     CONSOLE.info(
                         f"{'Type ID':<{col1}}: {str((site.get('site_info') or {}).get('power_site_type', '--')) + (' (' + site_type.capitalize() + ')') if site_type else '':<{col2}} "
                         f"Device Models  : {','.join((site.get('site_info') or {}).get('current_site_device_models', []))}"
@@ -638,14 +641,21 @@ class AnkerSolixApiMonitor:
                         f"{'Last Check':<{col3}}: {site.get('energy_offset_check') or '----.--.-- --:--:--'}"
                     )
                     if (
-                        (sb := site.get("solarbank_info") or {})
-                        and len(sb.get("solarbank_list") or []) > 0
-                    ) or (
-                        (sb := site.get("solarbank_pps_info") or {})
-                        and len(sb.get("pps_list") or []) > 0
+                        (
+                            (sb := site.get("solarbank_info") or {})
+                            and len(sb.get("solarbank_list") or []) > 0
+                        )
+                        or (
+                            (sb := site.get("solarbank_pps_info") or {})
+                            and len(sb.get("pps_list") or []) > 0
+                        )
+                        or (
+                            (sb := site.get("home_backup_system_info") or {})
+                            and len(sb.get("solarbank_list") or []) > 0
+                        )
                     ):
                         # print solarbank or solarbank_pps totals
-                        soc = f"{int(float(sb.get('total_battery_power') or 0) * (1 if site.get('site_type') == SolixDeviceType.SOLARBANK_PPS.value else 100))!s:>4} %"
+                        soc = f"{int(float(sb.get('total_battery_power', '') or 0) * (1 if site.get('site_type') == SolixDeviceType.SOLARBANK_PPS.value else 100) or float(sb.get('total_bat_soc', '') or 0))!s:>4} %"
                         unit = sb.get("power_unit") or "W"
                         update_time = sb.get("updated_time") or "Unknown"
                         CONSOLE.info(
@@ -654,19 +664,24 @@ class AnkerSolixApiMonitor:
                         )
                         CONSOLE.info(
                             f"{'SoC Total':<{col1}}: {soc:<{col2}} "
-                            f"{'Dischrg Pwr Tot':<{col3}}: {sb.get('battery_discharge_power', '----'):>4} {unit}"
+                            f"{'Dischrg Pwr Tot':<{col3}}: {sb.get('battery_discharge_power') or sb.get('total_discharge_power', '----'):>4} {unit}"
                         )
                         CONSOLE.info(
                             f"{'Solar  Pwr Tot':<{col1}}: {sb.get('total_photovoltaic_power') or sb.get('total_pv_input_power') or '----'!s:>4} {unit:<{col2 - 5}} "
-                            f"{'Battery Pwr Tot':<{col3}}: {str(sb.get('total_charging_power')).split('.', maxsplit=1)[0]:>4} W"
+                            f"{'Battery Pwr Tot':<{col3}}: {str(sb.get('total_charging_power','----')).split('.', maxsplit=1)[0]:>4} W"
                         )
+                        if "total_charge_power" in sb:
+                            CONSOLE.info(
+                                f"{'Charge Pwr Tot':<{col1}}: {sb.get('total_charge_power') or '----':>4} {unit:<{col2 - 5}} "
+                                f"{'Gener. Pwr Tot':<{col3}}: {sb.get('third_party_diesel_power') or '----':>4} W"
+                            )
                         CONSOLE.info(
                             f"{'Output Pwr Tot':<{col1}}: {str(sb.get('total_output_power', '----')).split('.', maxsplit=1)[0]:>4} {unit:<{col2 - 5}} "
                             f"{'Home Load Tot':<{col3}}: {sb.get('to_home_load') or sb.get('total_home_load_power') or '----':>4} W"
                         )
-                        if "third_party_pv" in site:
+                        if "third_party_pv" in site or "third_party_pv_power" in sb:
                             CONSOLE.info(
-                                f"{'Ext PV Surplus':<{col1}}: {site.get('third_party_pv') or '----'!s:>4} {unit:<{col2 - 5}} "
+                                f"{'Ext PV Surplus':<{col1}}: {site.get('third_party_pv') or sb.get('third_party_pv_power') or '----'!s:>4} {unit:<{col2 - 5}} "
                                 f"{'Switch 0W':<{col3}}: {'ON' if site.get('switch_0w') else 'OFF'}"
                             )
                         # System config and power limit
@@ -675,21 +690,35 @@ class AnkerSolixApiMonitor:
                                 f"{'Legal Pwr Limit':<{col1}}: {details.get('legal_power_limit', '----'):>4} {unit:<{col2 - 5}} "
                                 f"{'Parallel Type':<{col3}}: {(details.get('parallel_type') or '---------')!s}"
                             )
-                        features = site.get("feature_switch") or {}
-                        if mode := site.get("scene_mode") or site.get(
-                            "user_scene_mode"
+                        if (
+                            mode := site.get("scene_mode")
+                            or site.get("user_scene_mode")
+                            or site.get("ems_mode")
                         ):
                             mode_name = get_enum_name(
-                                SolarbankUsageMode, mode, "Unknown" if mode else None
+                                SolixEmsUsageMode
+                                if "ems_mode" in site
+                                else SolarbankUsageMode,
+                                mode,
+                                "Unknown" if mode else None,
                             )
-                            feat1 = features.get("heating")
+                            feat1 = site_features.get("heating")
                             CONSOLE.info(
                                 f"{'Active Mode':<{col1}}: {str(mode_name).capitalize() + ' (' + str(mode) + ')' if mode_name else '---------':<{col2}} "
                                 f"{'Heating':<{col3}}: {'ON' if feat1 else '---' if feat1 is None else 'OFF'}"
                             )
-                        if "offgrid_with_micro_inverter_alert" in features:
-                            feat1 = features.get("offgrid_with_micro_inverter_alert")
-                            feat2 = features.get("micro_inverter_power_exceed")
+                        if "off_grid" in site_features:
+                            feat1 = site_features.get("off_grid")
+                            feat2 = site_features.get("grid_online")
+                            CONSOLE.info(
+                                f"{'Offgrid Mode':<{col1}}: {'ON' if feat1 else '---' if feat1 is None else 'OFF':<{col2}} "
+                                f"{'Grid Online':<{col3}}: {'YES' if feat2 else '---' if feat2 is None else 'NO'}"
+                            )
+                        if "offgrid_with_micro_inverter_alert" in site_features:
+                            feat1 = site_features.get(
+                                "offgrid_with_micro_inverter_alert"
+                            )
+                            feat2 = site_features.get("micro_inverter_power_exceed")
                             CONSOLE.info(
                                 f"{'Offgrid Alert':<{col1}}: {'ON' if feat1 else '---' if feat1 is None else 'OFF':<{col2}} "
                                 f"{'Inv. Pwr Exceed':<{col3}}: {'ON' if feat2 else '---' if feat2 is None else 'OFF'}"
@@ -765,6 +794,8 @@ class AnkerSolixApiMonitor:
                             SolixDeviceType.HES.value,
                             SolixDeviceType.POWERPANEL.value,
                             SolixDeviceType.SOLARBANK_PPS.value,
+                            SolixDeviceType.SOLARBANK.value,
+                            SolixDeviceType.HOME_BACKUP.value,
                         ]:
                             CONSOLE.info(
                                 f"{'Manual Backup':<{col1}}: {'Enabled' if settings.get('manual_disaster_switch') else 'Disabled':<{col2}} "
@@ -920,7 +951,11 @@ class AnkerSolixApiMonitor:
                     )
 
             if devtype == SolixDeviceType.COMBINER_BOX.value:
-                fa_unit = bool(mqtt.get("temp_unit_fahrenheit"))
+                fa_unit = (
+                    mqtt.get("temp_unit_fahrenheit")
+                    or site_features.get("temperature_unit")
+                    or dev.get("function_switch", {}).get("temperature_unit")
+                )
                 CONSOLE.info(
                     f"{'Cloud Status':<{col1}}: {str(dev.get('status_desc', '-------')).capitalize():<{col2}} "
                     f"{'Status Code':<{col3}}: {dev.get('status', '-')!s}"
@@ -1002,7 +1037,7 @@ class AnkerSolixApiMonitor:
                     )
                 m1 = (cm and mqtt.get("battery_soc_total", "")) or dev.get(
                     "battery_soc"
-                )
+                ) or dev.get("bat_soc")
                 if m1:
                     CONSOLE.info(
                         f"{'Battery SoC Tot':<{col1}}: {m1 and (c or cm)}{m1 or '---':>4} {'%':<{col2 - 5}}{co} "
@@ -1054,7 +1089,7 @@ class AnkerSolixApiMonitor:
                         m4 = cm and str(mqtt.get(f"device_{i}_exp_packs", ""))
                         m5 = cm and mqtt.get(f"device_{i}_type", "")
                         m6 = cm and mqtt.get(f"device_{i}_temperature", "")
-                        if m6 and mqtt.get("temp_unit_fahrenheit"):
+                        if m6 and fa_unit:
                             m6 = f"{float(m6) * 1.8 + 32:>4} °F"
                         else:
                             m6 = f"{m6 or '---':>4} {'°F' if fa_unit else '°C'}"
@@ -1174,7 +1209,7 @@ class AnkerSolixApiMonitor:
                         f"{'AI Enabled':<{col3}}: {'YES' if aiems.get('enable') else 'NO'}"
                     )
                 site_preset = dev.get("set_system_output_power", "")
-                if "schedule" in dev or site_preset:
+                if (schedule := dev.get("schedule") or dev.get("ems_schedule")) or site_preset:
                     CONSOLE.info("." * 80)
                     CONSOLE.info(
                         f"{'Schedule  (Now)':<{col1}}: {datetime.now().astimezone().strftime('%H:%M:%S UTC %z'):<{col2}} "
@@ -1182,14 +1217,18 @@ class AnkerSolixApiMonitor:
                     )
                     if admin:
                         # print schedule
-                        common.print_schedule(dev.get("schedule") or {})
+                        common.print_schedule(schedule or {})
 
             elif devtype in [
                 SolixDeviceType.SOLARBANK.value,
                 SolixDeviceType.HOME_BACKUP.value,
             ]:
                 unit = dev.get("power_unit", "W")
-                fa_unit = bool(mqtt.get("temp_unit_fahrenheit"))
+                fa_unit = (
+                    (cm and mqtt.get("temp_unit_fahrenheit"))
+                    or site_features.get("temperature_unit")
+                    or dev.get("function_switch", {}).get("temperature_unit")
+                )
                 CONSOLE.info(
                     f"{'Cloud Status':<{col1}}: {str(dev.get('status_desc', '-------')).capitalize():<{col2}} "
                     f"{'Status Code':<{col3}}: {dev.get('status', '-')!s}"
@@ -1242,8 +1281,10 @@ class AnkerSolixApiMonitor:
                             f"{'Act SoC Min/Max':<{col3}}: {m2 and (c or cm)}{(m2 or '--')!s:>4} %{co} / {m4 and (c or cm)}{(m4 or '--')!s:>3} %{co}"
                         )
                 else:
-                    m4 = cm and mqtt.get("temperature", "")
-                    if m4 and mqtt.get("temp_unit_fahrenheit"):
+                    m4 = (cm and str(mqtt.get("temperature", ""))) or dev.get(
+                        "temperature", ""
+                    )
+                    if m4 and fa_unit:
                         m4 = f"{float(m4) * 1.8 + 32:>4} °F"
                     else:
                         m4 = f"{m4 or '---':>4} {'°F' if fa_unit else '°C'}"
@@ -1266,7 +1307,7 @@ class AnkerSolixApiMonitor:
                     m1 = cm and str(mqtt.get("expansion_packs", ""))
                     CONSOLE.info(
                         f"{'Exp. Batteries':<{col1}}: {m1 and (c or cm)}{m1 or dev.get('sub_package_num', '-'):>4} {'Pcs':<{col2 - 5}}{co} "
-                        f"{'AC Socket Pwr':<{col3}}: {dev.get('ac_power', '---'):>4} {unit}"
+                        f"{'AC Socket Pwr':<{col3}}: {dev.get('ac_power') or dev.get('ac_output_power') or '---':>4} {unit}"
                     )
                 m1 = cm and mqtt.get("light_off_switch", "")
                 m2 = cm and mqtt.get("ac_socket_switch", "")
@@ -1283,8 +1324,10 @@ class AnkerSolixApiMonitor:
                 m1 = cm and mqtt.get("device_sn", "")
                 m2 = cm and mqtt.get("main_battery_soc", "")
                 if m1 or m2:
-                    m3 = cm and mqtt.get("temperature", "")
-                    if m3 and mqtt.get("temp_unit_fahrenheit"):
+                    m3 = (cm and mqtt.get("temperature", "")) or dev.get(
+                        "temperature", ""
+                    )
+                    if m3 and fa_unit:
                         tmp = f"{float(m3) * 1.8 + 32:>4} °F"
                     else:
                         tmp = f"{m3 or '---':>4} {'°F' if fa_unit else '°C'}"
@@ -1292,23 +1335,36 @@ class AnkerSolixApiMonitor:
                         f"{'Main Bat SN':<{col1}}: {m1 and (c or cm)}{m1:<{col2}}{co} "
                         f"{'Main SoC/Temp':<{col3}}: {m2 and (c or cm)}{m2 or '---':>4} %{co} /{m3 and (c or cm)}{tmp}{co}"
                     )
+                exp = dev.get("expansions", {})
                 for i in range(1, 6):
-                    m1 = cm and (
-                        mqtt.get(f"exp_{i}_sn", "")
-                        or mqtt.get(f"exp_{i}_controller_sn", "")
-                    )
-                    m2 = cm and mqtt.get(f"exp_{i}_soc", "")
+                    m1 = (
+                        cm
+                        and (
+                            mqtt.get(f"exp_{i}_sn", "")
+                            or mqtt.get(f"exp_{i}_controller_sn", "")
+                        )
+                    ) or exp.get(str(i), {}).get("bms_sn", "")
+                    m2 = (cm and mqtt.get(f"exp_{i}_soc", "")) or exp.get(
+                        str(i), {}
+                    ).get("soc", "")
                     if m1 or m2:
-                        m3 = cm and mqtt.get(f"exp_{i}_temperature", "")
-                        if m3 and mqtt.get("temp_unit_fahrenheit"):
+                        m3 = (cm and mqtt.get(f"exp_{i}_temperature", "")) or exp.get(
+                            str(i), {}
+                        ).get("temperature", "")
+                        m4 = str(cm and mqtt.get(f"exp_{i}_heating", "")) or str(
+                            exp.get(str(i), {}).get("heating_status", "")
+                        )
+                        if m3 and fa_unit:
                             tmp = f"{float(m3) * 1.8 + 32:>4} °F"
                         else:
                             tmp = f"{m3 or '---':>4} {'°F' if fa_unit else '°C'}"
                         CONSOLE.info(
                             f"{'Exp. ' + str(i) + ' SN':<{col1}}: {m1 and (c or cm)}{m1:<{col2}}{co} "
-                            f"{'Exp. ' + str(i) + ' SoC/Temp':<{col3}}: {m2 and (c or cm)}{m2 or '---':>4} %{co} /{m3 and (c or cm)}{tmp}{co}"
+                            f"{'Exp. ' + str(i) + ' SoC/Temp':<{col3}}: {m2 and (c or cm)}{m2 or '---':>4} %{co} /{m3 and (c or cm)}{tmp}{co}{m4 and (c or cm)}{'(HEAT)' if m4 else ''}"
                         )
-                        m1 = cm and str(mqtt.get(f"exp_{i}_battery_status", ""))
+                        m1 = (
+                            cm and str(mqtt.get(f"exp_{i}_battery_status", ""))
+                        ) or str(exp.get(str(i), {}).get("charge_discharge", ""))
                         if m2 := cm and mqtt.get(f"exp_{i}_soh", ""):
                             m2 = f"{float(m2):6.2f}"
                         m4 = dev.get(f"exp_{i}_size", "")
@@ -2141,7 +2197,7 @@ class AnkerSolixApiMonitor:
                     if str(m4):
                         m4 = convert_isotimestamp(m4) or m4
                     CONSOLE.info(
-                        f"{'Usage Mode':<{col1}}: {str(m1) and (c or cm)}{get_enum_name(SolixPpsUsageMode if "usage_mode" in mqtt else SolixEmsUsageMode, m1, '----').replace('_', ' ').title() + ' (' + (str(m1) or '-') + ')':<{col2}}{co} "
+                        f"{'Usage Mode':<{col1}}: {str(m1) and (c or cm)}{get_enum_name(SolixPpsUsageMode if 'usage_mode' in mqtt else SolixEmsUsageMode, m1, '----').replace('_', ' ').title() + ' (' + (str(m1) or '-') + ')':<{col2}}{co} "
                         f"{'Storm Guard':<{col3}}: {str(m2) and (c or cm)}{get_enum_name(SolixSwitchMode, m2, '---').upper()} ({str(m2) or '-'}) {m4 or ''!s}{co}"
                     )
                 m1 = (cm and str(mqtt.get("active_tariff", ""))) or str(
@@ -2321,7 +2377,9 @@ class AnkerSolixApiMonitor:
                     mqtt.get("main_battery_soc", "") or mqtt.get("battery_soc", "")
                 ):
                     soc = f"{m1:>4} %"
-                    m2 = cm and str(mqtt.get("temperature", ""))
+                    m2 = (cm and str(mqtt.get("temperature", ""))) or dev.get(
+                        "temperature", ""
+                    )
                     batstr = "Main B." if "main_battery_soc" in mqtt else "Battery"
                     if m2 and fa_unit:
                         m2 = f"{float(m2) * 1.8 + 32:>4} °F"
@@ -2750,7 +2808,7 @@ class AnkerSolixApiMonitor:
                     soc = f"{m2 or '---':>4} %"
                     m3 = cm and mqtt.get("device_1_pn", "")
                     m4 = cm and mqtt.get("device_1_temperature", "")
-                    if m4 and mqtt.get("temp_unit_fahrenheit"):
+                    if m4 and fa_unit:
                         m4 = f"{float(m4) * 1.8 + 32:>4} °F"
                     else:
                         m4 = f"{m4 or '---':>4} {'°F' if fa_unit else '°C'}"
