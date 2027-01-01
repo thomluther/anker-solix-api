@@ -3542,7 +3542,9 @@ _AX170_0405 = (
         "b7": {
             NAME: "max_soc?"
         },  # Statix at 100, Maybe battery health, but from which device??
-        "b8": {NAME: "ems_mode"},  # 2:?, 4:backup_charge, 5:TOU, 9:Storm Guard charge, 10:?
+        "b8": {
+            NAME: "ems_mode"
+        },  # 2:?, 4:backup_charge, 5:TOU, 9:Storm Guard charge, 10:?
         "b9": {
             NAME: "main_breaker_limit?"
         },  # Static, maybe installation setting, It's 200 on tests, so its a good chance its the 200AMP?
@@ -6316,8 +6318,8 @@ _A17A5_0405 = {
     "b0": {
         NAME: "temp_unit_fahrenheit"
     },  # a6/a7/a9/aa values are reported in this unit (34/33/0/0 °F became 1/1/-17/-17 °C on switching)
-    "b1": {NAME: "ac_input_power"},
-    "b2": {NAME: "dc_input_power"},
+    "b1": {NAME: "ac_input_power"},  # Shows AC and Car DC input power
+    "b2": {NAME: "photovoltaic_power"},  # Shows only PV power
     "b5": {NAME: "sw_version", TYPE: DeviceHexDataTypes.sile.value, VALUES: 4},
     "b6": {NAME: "mcu_version", TYPE: DeviceHexDataTypes.sile.value, VALUES: 4},
     "d0": {
@@ -6373,6 +6375,13 @@ _A17A5_0405 = {
     "fe": {NAME: "msg_timestamp"},
 }
 
+_A17A5_0889 = {
+    "a2": {NAME: "setting_0889_a2?"},
+    "a3": {NAME: "setting_0889_a3?"},
+    "a4": {NAME: "setting_0889_a4?"},
+    "a5": {NAME: "setting_0889_a5?"},
+    "a6": {NAME: "setting_0889_a6?"},
+}
 
 _X1_JSON = {
     "sn": {NAME: "device_sn"},
@@ -9293,15 +9302,58 @@ SOLIXMQTTMAP: Final[dict] = {
     },
     # Power Cooler Everfrost 2 40L
     "A17A4": {
+        "004c": CMD_DISPLAY_MODE  # Display brightness: Low (0), Medium (1), High (2)
+        | {
+            "a2": {
+                **CMD_DISPLAY_MODE["a2"],
+                VALUE_OPTIONS: {"low": 0, "medium": 1, "high": 2},
+            }
+        },
+        "0050": CMD_TEMP_UNIT,  # Temperature unit switch: Celsius (0) or Fahrenheit (1)
+        "0057": CMD_REALTIME_TRIGGER,  # for regular status messages 0405 etc
+        "0080": {
+            # zone command group
+            COMMAND_LIST: [
+                SolixMqttCommands.zone_1_switch,  # field a2
+                SolixMqttCommands.zone_1_temperature,  # field a3
+                SolixMqttCommands.zone_2_switch,  # field a4
+                SolixMqttCommands.zone_2_temperature,  # field a5
+            ],
+            SolixMqttCommands.zone_1_switch: CMD_COMMON
+            | {
+                "a2": {
+                    **CMD_SWITCH["a2"],
+                    NAME: "set_zone_1_switch",  # Off (0), On (1)
+                    STATE_NAME: "zone_1_switch",
+                },
+            },
+            SolixMqttCommands.zone_1_temperature: CMD_COMMON
+            | {"a3": CMD_TARGET_TEMPERATURE["a3"]},
+            SolixMqttCommands.zone_2_switch: CMD_COMMON
+            | {
+                "a4": {
+                    **CMD_SWITCH["a2"],
+                    NAME: "set_zone_2_switch",  # Off (0), On (1)
+                    STATE_NAME: "zone_2_switch",
+                },
+            },
+            SolixMqttCommands.zone_2_temperature: CMD_COMMON
+            | {
+                "a5": {
+                    **CMD_TARGET_TEMPERATURE["a3"],
+                    NAME: "set_zone_2_target_temperature",
+                    STATE_NAME: "zone_2_target_temperature",
+                },
+            },
+        },
+        "0081": CMD_COOLING_MODE,  # Eco (0), Smart (1), Max (2)
+        "0082": CMD_DISPLAY_SWITCH,  # Display always on switch: Disabled (0) or Enabled (1)
+        "0083": CMD_VOLTAGE_PROTECTION,  # low (0), medium (1), high (2)
+        # Interval: Unknown
+        "0405": _A17A5_0405,
         # Interval: Irregular, triggered on app actions, no fixed interval
         "0830": _PPS_VERSIONS_0830,
-        "0889": {
-            "a2": {NAME: "setting_0889_a2"},
-            "a3": {NAME: "setting_0889_a3"},
-            "a4": {NAME: "setting_0889_a4"},
-            "a5": {NAME: "setting_0889_a5"},
-            "a6": {NAME: "setting_0889_a6"},
-        },
+        "0889": _A17A5_0889,
     },
     # Power Cooler Everfrost 2 58L
     "A17A5": {

@@ -302,7 +302,7 @@ Device type | Description
 `charger` | Anker Solix charging stations :<br>- A2345: 250W Prime Charger **(Api & MQTT monitoring & control)**<br>- A91B2: 240W Charging Station **(MQTT monitoring & control)**<br>- AS200: Alternator Charger **(MQTT monitoring & control)**
 `ev_charger` | Anker Solix EV charger devices:<br>- A5191: V1 Smart EV Charger **(MQTT monitoring & control)**
 `home_backup` | Anker Solix Home Backup devices:<br>- A17E1: Solix E10 (US market) **(Basic MQTT monitoring)**<br>- AX170: Power Dock for Solix E10 (US market) **(Basic MQTT monitoring)**
-`powercooler` | Anker Solix Everfrost devices:<br>- A17A5: Everfrost 2 58L **(with MQTT monitoring & control)**
+`powercooler` | Anker Solix Everfrost devices:<br>- A17A4: Everfrost 2 40L **(with MQTT monitoring & control)**<br>- A17A5: Everfrost 2 58L **(with MQTT monitoring & control)**
 `vehicle` | Electric vehicles as created/defined under the Anker Solix user account. Those vehicles are virtual devices that will be required to manage charging with the Anker Solix V1 EV Charger.
 
 > [!IMPORTANT]
